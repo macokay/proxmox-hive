@@ -3,6 +3,14 @@ import fs from 'fs'
 
 const CONFIG_PATH = '/data/config.json'
 
+// A VMID is put into shell commands that run on the Proxmox host, so it must be
+// a whole number and nothing else.
+export function toVmid(value) {
+  const id = Number(value)
+  if (!Number.isInteger(id) || id < 1) throw new Error(`Invalid VMID: ${String(value).slice(0, 20)}`)
+  return id
+}
+
 export function getConfig() {
   if (!fs.existsSync(CONFIG_PATH)) return null
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'))
