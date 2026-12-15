@@ -29,10 +29,10 @@ export function validVmids(value) {
 // A package name goes onto an apt-get command line as root. It must start with a
 // letter or digit, so it can never be read as an option (--allow-…), and must not
 // end with '-', which apt reads as "remove this package".
-const PACKAGE_NAME = /^[A-Za-z0-9][A-Za-z0-9+._:~-]{0,199}$/
+const PACKAGE_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9+._:~-]{0,198}[A-Za-z0-9+._:~])?$/
 
 export function isPackageName(name) {
-  return typeof name === 'string' && PACKAGE_NAME.test(name) && !name.endsWith('-')
+  return typeof name === 'string' && PACKAGE_NAME.test(name)
 }
 
 // Strict, for a request: any name that fails refuses the request. null stays null.
@@ -47,7 +47,12 @@ export function toPackageNames(value) {
 
 // Lenient, where the command is built: a name that fails is left out.
 export function validPackageNames(value) {
-  return Array.isArray(value) ? value.filter(isPackageName) : []
+  const names = []
+  if (!Array.isArray(value)) return names
+  for (const name of value) {
+    if (typeof name === 'string' && PACKAGE_NAME.test(name)) names.push(name)
+  }
+  return names
 }
 
 export function getConfig() {
