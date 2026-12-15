@@ -57,7 +57,7 @@ export function SSHKeyHowModal({ onClose }) {
         </div>
 
         <div className="flex border-b border-border shrink-0 overflow-x-auto">
-          <Tab label="Option A — Restricted user" active={tab === 'a'} onClick={() => setTab('a')} />
+          <Tab label="Option A — Dedicated user" active={tab === 'a'} onClick={() => setTab('a')} />
           <Tab label="Option B — Root" active={tab === 'b'} onClick={() => setTab('b')} />
           <Tab label="Option C — Password" active={tab === 'c'} onClick={() => setTab('c')} />
         </div>
@@ -65,11 +65,11 @@ export function SSHKeyHowModal({ onClose }) {
         <div className="flex-1 overflow-y-auto p-5 space-y-4 font-sans">
           {tab === 'a' && (
             <>
-              <p className="text-xs text-muted">Create a dedicated low-privilege user. All commands run on the <strong className="text-white">Proxmox host as root</strong> — open the Shell tab in Proxmox web UI or <code className="font-mono text-white/70">ssh root@PROXMOX-IP</code>.</p>
+              <p className="text-xs text-muted">Create a dedicated user with passwordless sudo, so Hive does not log in as root. All commands run on the <strong className="text-white">Proxmox host as root</strong> — open the Shell tab in Proxmox web UI or <code className="font-mono text-white/70">ssh root@PROXMOX-IP</code>.</p>
 
               <CopyBlock
                 label="Step 1 — Create user + sudo access"
-                text={`apt install sudo -y\nadduser pvehive --disabled-password --gecos ""\necho "pvehive ALL=(ALL) NOPASSWD: /usr/bin/apt*,/usr/sbin/pct" | tee /etc/sudoers.d/pvehive\nchmod 440 /etc/sudoers.d/pvehive`}
+                text={`apt install sudo -y\nadduser pvehive --disabled-password --gecos ""\nprintf 'Defaults:pvehive !requiretty\\npvehive ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/pvehive\nchmod 440 /etc/sudoers.d/pvehive`}
               />
 
               <CopyBlock
@@ -123,7 +123,7 @@ export function SSHKeyHowModal({ onClose }) {
 
               <CopyBlock
                 label="Step 1 — Create user with password"
-                text={`apt install sudo -y\nadduser pvehive --gecos ""\necho "pvehive ALL=(ALL) NOPASSWD: /usr/bin/apt*,/usr/sbin/pct" | tee /etc/sudoers.d/pvehive\nchmod 440 /etc/sudoers.d/pvehive\npasswd pvehive`}
+                text={`apt install sudo -y\nadduser pvehive --gecos ""\nprintf 'Defaults:pvehive !requiretty\\npvehive ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/pvehive\nchmod 440 /etc/sudoers.d/pvehive\npasswd pvehive`}
               />
 
               <CopyBlock
