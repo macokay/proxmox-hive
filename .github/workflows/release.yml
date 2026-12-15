@@ -20,49 +20,21 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-          ref: main
 
-      - name: Configure git
+      - name: Check that the tag matches the committed version
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-
-      - name: Bump package versions
-        run: |
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-
-          version = os.environ["RELEASE_TAG"].lstrip("v")
-
-          for path in ["server/package.json", "client/package.json"]:
-              p = Path(path)
-              with p.open() as f:
-                  pkg = json.load(f)
-              pkg["version"] = version
-              with p.open("w") as f:
-                  json.dump(pkg, f, indent=2)
-                  f.write("\n")
-              print(f"Bumped {path} to {version}")
-          PY
-
-      - name: Commit and push version bump
-        id: commit
-        run: |
-          if git diff --quiet -- server/package.json client/package.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          VERSION="${RELEASE_TAG#v}"
+          for f in server/package.json client/package.json; do
+            FOUND=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$f")
+            if [ "$FOUND" != "$VERSION" ]; then
+              echo "::error::$f is $FOUND but the tag is $RELEASE_TAG. Set the version in a pull request, merge it, then tag."
+              exit 1
+            fi
+          done
+          if ! grep -q "^## \\[$VERSION\\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
           fi
-          git add server/package.json client/package.json
-          git commit -m "chore: bump version to $RELEASE_TAG"
-          git push origin HEAD:main
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Move tag to bump commit
-        if: steps.commit.outputs.changed == 'true'
-        run: |
-          git tag -f "$RELEASE_TAG" HEAD
-          git push origin "refs/tags/$RELEASE_TAG" --force
 
       - name: npm audit
         run: |
@@ -91,6 +63,8 @@ jobs:
 
       - name: Merge main into dev
         run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
           git fetch origin dev
           git checkout dev
           git merge origin/main --no-edit

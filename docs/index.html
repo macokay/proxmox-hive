@@ -626,7 +626,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         </div>
         <h3>VM updates</h3>
-        <p>Detects pending packages via QEMU guest agent. Debian- and Ubuntu-based guests covered out of the box.</p>
+        <p>Detects pending packages via QEMU guest agent. Debian- and Ubuntu-based guests covered out of the box. Windows guests show as not supported.</p>
       </article>
 
       <article class="feature" data-accent="orange">
@@ -642,7 +642,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
         </div>
         <h3>Live terminal</h3>
-        <p>Watch <span class="mono">apt-get</span> stream straight back over WebSocket. No more “did that actually run?”</p>
+        <p>Watch <span class="mono">apt-get</span> stream straight back over WebSocket. No more “did that actually run?” Every run is kept in History for 7, 14 or 30 days.</p>
       </article>
 
       <article class="feature" data-accent="violet">
@@ -931,7 +931,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
           <li>LXC containers must be <b>running</b> to have packages checked or updated.</li>
           <li>VM package detection requires the <b>QEMU guest agent</b>.</li>
           <li>One Proxmox node per site.</li>
-          <li>Unrecognised guest OSes show an <span class="mono">Unsupported OS</span> badge and are skipped.</li>
+          <li>Unrecognised guest OSes show an <span class="mono">Unsupported OS</span> badge and are skipped. Windows VMs show as not supported.</li>
         </ul>
       </div>
     </div>
@@ -954,7 +954,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
       </details>
       <details>
         <summary>Will it work with Jellyfin / Plex / the *arr stack?</summary>
-        <p>Yes. Hive detects new releases of Plex, Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, and more - alongside regular apt packages.</p>
+        <p>Yes. Hive detects new releases of Plex, Jellyfin, Sonarr, Radarr, Prowlarr, Lidarr, Readarr and Overseerr/Seerr - alongside regular apt packages.</p>
       </details>
       <details>
         <summary>How does self-update work?</summary>
@@ -966,7 +966,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
       </details>
       <details>
         <summary>What’s the license?</summary>
-        <p>Free for personal, non-commercial use. Attribution appreciated. Commercial use is not permitted. See the repo for full terms.</p>
+        <p>MIT. Free to use, modify and share, including commercially. See the LICENSE file in the repo for the full text.</p>
       </details>
     </div>
   </section>

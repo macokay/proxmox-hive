@@ -28,4 +28,8 @@ Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Impera
 
 ## Releases
 
-Maintainers update `CHANGELOG.md` and tag `vX.Y.Z` on `main`. The release workflow bumps the package versions, runs `npm audit`, builds the Docker image and creates the GitHub release.
+Maintainers set the version in `server/package.json`, `client/package.json` and `CHANGELOG.md` in a pull request, merge it, then tag `vX.Y.Z` on `main`. The release workflow checks that the tag matches those files, runs `npm audit`, and creates the GitHub release with the zip. The Docker image is built from the same tag.
+
+## License
+
+By contributing you agree that your contribution is licensed under the MIT License, the license of this project.

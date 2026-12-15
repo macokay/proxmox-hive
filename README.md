@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Node.js-339933?logo=node.js&logoColor=white" alt="Node.js" />
   <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker" />
   <a href="https://github.com/macokay/proxmox-hive/blob/main/LICENSE">
-    <img src="https://img.shields.io/badge/License-Non--Commercial-blue.svg" alt="License" />
+    <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License" />
   </a>
 </p>
 
@@ -37,6 +37,7 @@
 - **App updates** — detects new versions of Plex, Jellyfin, Sonarr, Radarr, and more
 - **Scheduled checks** — automatic checks at 08:00 and 20:00 (configurable per site, with timezone support)
 - **Live terminal** — real-time log output during updates via WebSocket
+- **Update history** — the History button lists every update from the last 7, 14 or 30 days, grouped by day, with the target, the result and whether it ran by hand or from an auto-update group
 - **Notifications** — Discord, Slack, Microsoft Teams, and generic webhooks
 - **Self-update** — update banner in the dashboard with one-click update; supports stable and beta channels
 - **Setup wizard** — guided first-time configuration
@@ -221,6 +222,7 @@ sed -i "s|image: .*proxmox-hive:.*|image: ghcr.io/macokay/proxmox-hive:latest|" 
 - VM package detection requires the **QEMU guest agent** to be installed and running.
 - One Proxmox node per site.
 - LXC containers running an unrecognised OS show an "Unsupported OS" badge and are skipped during updates.
+- Windows VMs are shown as "Not supported". VM checks use apt.
 
 ---
 
@@ -232,6 +234,4 @@ Built by [Mac O Kay](https://github.com/macokay).
 
 ## License
 
-&copy; 2026 Mac O Kay
-
-Free to use and modify for personal, non-commercial use. Attribution appreciated if you share or build upon this work. Commercial use is not permitted.
+[MIT](LICENSE) &copy; 2026 Mac O Kay
