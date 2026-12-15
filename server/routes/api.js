@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import net from 'net'
 import os from 'os'
-import { createSSHConnection, toVmid } from '../services/ssh.js'
+import { createSSHConnection, toVmid, toVmidList } from '../services/ssh.js'
 import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
@@ -112,6 +112,10 @@ router.patch('/sites/:id', async (req, res) => {
     if (!existing) return res.status(404).json({ error: 'Site not found' })
 
     const incoming = req.body
+    try {
+      if (incoming.monitoredLXC !== undefined) incoming.monitoredLXC = toVmidList(incoming.monitoredLXC)
+      if (incoming.monitoredVMs !== undefined) incoming.monitoredVMs = toVmidList(incoming.monitoredVMs)
+    } catch (e) { return res.status(400).json({ error: e.message }) }
     // Preserve sensitive fields if placeholder sent
     if (incoming.ssh?.privateKey === '[set]' || incoming.ssh?.privateKey === '') incoming.ssh.privateKey = existing.ssh?.privateKey
     if (incoming.ssh?.password === '[set]' || incoming.ssh?.password === '') incoming.ssh.password = existing.ssh?.password
@@ -304,15 +308,20 @@ router.post('/setup/list-vms', async (req, res) => {
 
 router.post('/setup/save', (req, res) => {
   try {
-    const { name, ssh, notifications, schedule, monitoredLXC, monitoredVMs, autoUpdate } = req.body
+    const { name, ssh, notifications, schedule, autoUpdate } = req.body
+    let monitoredLXC, monitoredVMs
+    try {
+      monitoredLXC = toVmidList(req.body.monitoredLXC)
+      monitoredVMs = toVmidList(req.body.monitoredVMs)
+    } catch (e) { return res.status(400).json({ error: e.message }) }
     const site = {
       id: newSiteId(),
       name: name || 'Home Lab',
       ssh,
       notifications: notifications || { channels: [] },
       schedule: schedule || { times: ['08:00', '20:00'] },
-      monitoredLXC: monitoredLXC || [],
-      monitoredVMs: monitoredVMs || [],
+      monitoredLXC,
+      monitoredVMs,
       autoUpdate: autoUpdate || { groups: [] },
       lastCheck: null
     }
