@@ -91,8 +91,8 @@ export function recordSelfUpdateIfChanged(currentVersion) {
 
 // ─── Output parsing ───────────────────────────────────────────────────────────
 
-const APT_UNPACK = /^Unpacking (\S+?)(?::\S+)? \((\S+)\)(?: over \((\S+)\))?/
-const APT_REMOVE = /^Removing (\S+?)(?::\S+)? \((\S+)\)/
+const APT_UNPACK = /^Unpacking (\S{1,200}?)(?::\S{1,50})? \((\S{1,200})\)(?: over \((\S{1,200})\))?/
+const APT_REMOVE = /^Removing (\S{1,200}?)(?::\S{1,50})? \((\S{1,200})\)/
 const APK_LINE = /^\(\d+\/\d+\) (Upgrading|Installing|Purging|Downgrading) (\S+) \(([^)]+)\)/
 
 // Reads what the package manager actually did from its own output, so the log

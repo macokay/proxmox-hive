@@ -4,9 +4,14 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.33] - 2026-12-15
+
 ### Security
 - The dashboard build tool `vite` is updated from 8.2.1 to 8.4.4. This clears six advisories in its development server, including one high severity advisory in `launch-editor`. They affect the dev server only, and the built dashboard is unchanged
 - The server dependency `ws` is updated from 8.21.3 to 8.23.0. This clears a high severity advisory: unbounded automatic pong responses could exhaust memory
+- The update request (`POST /api/sites/:id/update`) now rejects a VMID that is not a whole number, and a target other than `node`, `lxc` or `vm`. The same check sits in the code that builds the `pct` and `qm` commands. Before, a crafted request could put extra shell commands in the VMID and run them on the Proxmox host over SSH. Hive has no login, so anyone who could reach port 3000 could send one. If Hive is reachable from a network you do not trust, update to the release that contains this
+- The patterns that read apt output for the update history are length-bounded. A very long line could make the server slow for a while before
+- The release and Docker publish workflows run with a read-only token by default. Only the release job can write
 
 ### Changed
 - The SSH setup instructions in the README, the setup help and the project site no longer call the `pvehive` user restricted. The old sudo rule (`apt*,pct`) did not cover `qm`, `timeout` or `dpkg`, which Hive runs, so VM checks and node updates would have been refused with it. The instructions now create the user with passwordless sudo, the same rule the setup wizard has always used. Hive's behaviour is unchanged

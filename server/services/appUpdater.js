@@ -1,4 +1,4 @@
-import { createSSHConnection } from './ssh.js'
+import { createSSHConnection, toVmid } from './ssh.js'
 import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API } from './appUpdates.js'
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
@@ -6,6 +6,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 const APP_STREAM_TIMEOUT_MS = 15 * 60 * 1000
 
 async function execStreamInLXC(sshConfig, vmid, cmd, onLog, timeoutMs = APP_STREAM_TIMEOUT_MS) {
+  vmid = toVmid(vmid)
   const isRoot = !sshConfig.username || sshConfig.username === 'root'
   const prefix = isRoot ? '' : 'sudo '
   const full = `${prefix}pct exec ${vmid} -- ${cmd}`
