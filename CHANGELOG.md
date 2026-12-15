@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Changed
+- The SSH setup instructions in the README, the setup help and the project site no longer call the `pvehive` user restricted. The old sudo rule (`apt*,pct`) did not cover `qm`, `timeout` or `dpkg`, which Hive runs, so VM checks and node updates would have been refused with it. The instructions now create the user with passwordless sudo, the same rule the setup wizard has always used. Hive's behaviour is unchanged
+
 ## [1.0.32] - 2026-11-26
 
 ### Known issues

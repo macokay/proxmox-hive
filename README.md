@@ -93,15 +93,15 @@ Proxmox Hive connects to your Proxmox host over SSH. Run all commands in the Pro
 
 ---
 
-#### Option A — Restricted user + SSH key ✓ Recommended
+#### Option A — Dedicated user + SSH key ✓ Recommended
 
-Creates a dedicated low-privilege user. SSH keys only, no password. Limits blast radius if credentials are ever compromised.
+Creates a dedicated user with its own SSH key and no password, so Hive never logs in as root and you can revoke its access by removing one key. The user has passwordless sudo, because Hive runs `qm`, `pct`, `apt-get`, `dpkg` and `timeout` on the host, and each of them can run commands as root. A narrower sudo rule would not add real protection, and the `apt*,pct` rule shown here before did not work: the `qm` commands were refused. Treat the Hive key like a root key.
 
 ```bash
-# Step 1 — Create user + restricted sudo
+# Step 1 — Create user + sudo access
 apt install sudo -y
 adduser pvehive --disabled-password --gecos ""
-echo "pvehive ALL=(ALL) NOPASSWD: /usr/bin/apt*,/usr/sbin/pct" | tee /etc/sudoers.d/pvehive
+printf 'Defaults:pvehive !requiretty\npvehive ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/pvehive
 chmod 440 /etc/sudoers.d/pvehive
 
 # Step 2 — Generate & install SSH key
@@ -149,7 +149,7 @@ Uses password authentication instead of SSH keys. Less secure — switch to Opti
 # Step 1 — Create user with password
 apt install sudo -y
 adduser pvehive --gecos ""
-echo "pvehive ALL=(ALL) NOPASSWD: /usr/bin/apt*,/usr/sbin/pct" | tee /etc/sudoers.d/pvehive
+printf 'Defaults:pvehive !requiretty\npvehive ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/pvehive
 chmod 440 /etc/sudoers.d/pvehive
 passwd pvehive
 
