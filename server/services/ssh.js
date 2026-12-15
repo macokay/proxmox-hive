@@ -11,6 +11,21 @@ export function toVmid(value) {
   return id
 }
 
+// A list of VMIDs from a request or from the stored config. Strict: the request
+// is refused when any entry is not a whole number.
+export function toVmidList(value) {
+  if (value == null) return []
+  if (!Array.isArray(value)) throw new Error('Expected a list of VMIDs')
+  return value.map(toVmid)
+}
+
+// The same list read from the stored config. Lenient: an entry that is not a
+// whole number is skipped, so a bad value saved earlier never reaches a command.
+export function validVmids(value) {
+  if (!Array.isArray(value)) return []
+  return value.flatMap(v => { try { return [toVmid(v)] } catch { return [] } })
+}
+
 export function getConfig() {
   if (!fs.existsSync(CONFIG_PATH)) return null
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'))

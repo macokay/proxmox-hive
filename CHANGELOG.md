@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Security
+- Saving a site rejects a monitored container or VM ID that is not a whole number, and checks skip such an entry if one was saved earlier. The checks already refused to run a command for an unknown ID, so this closes no known hole. It makes the settings consistent with the update request, which has refused bad IDs since 1.0.33
+
 ## [1.0.33] - 2026-12-15
 
 ### Security

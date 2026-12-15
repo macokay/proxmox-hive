@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { createSSHConnection, toVmid } from './ssh.js'
+import { createSSHConnection, toVmid, validVmids } from './ssh.js'
 import { detectAppUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
@@ -369,7 +369,7 @@ export async function runCheck(siteId) {
     const lxcListOut = await getPctList(site)
     const lxcMap = parseLXCList(lxcListOut)
 
-    for (const vmid of (site.monitoredLXC || [])) {
+    for (const vmid of validVmids(site.monitoredLXC)) {
       const lxcInfo = lxcMap[vmid] || { name: `CT-${vmid}`, status: 'unknown' }
       try {
         if (lxcInfo.status !== 'running') {
@@ -416,7 +416,8 @@ export async function runCheck(siteId) {
     }
 
     // ── QEMU VMs ──
-    if ((site.monitoredVMs || []).length > 0) {
+    const monitoredVmids = validVmids(site.monitoredVMs)
+    if (monitoredVmids.length > 0) {
       let vmMap = {}
       try {
         const vmListOut = await getQMList(site)
@@ -425,7 +426,7 @@ export async function runCheck(siteId) {
         console.error(`[${site.name}] Failed to list VMs: ${e.message}`)
       }
 
-      for (const vmid of (site.monitoredVMs || [])) {
+      for (const vmid of monitoredVmids) {
         const vmInfo = vmMap[vmid] || { name: `VM-${vmid}`, status: 'unknown' }
         try {
           // Windows has no bash or apt, so the Linux checks below do not apply to it
