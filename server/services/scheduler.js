@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { createSSHConnection, toVmid, validVmids } from './ssh.js'
+import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
 import { detectAppUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
@@ -221,7 +221,7 @@ function lxcAptUpgradeCmd(site, vmid) {
 function lxcAptForceInstallCmd(site, vmid, packages) {
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const p = isRoot ? '' : 'sudo '
-  const pkgList = packages.map(pkg => pkg.replace(/[^a-zA-Z0-9._:+~-]/g, '')).filter(Boolean).join(' ')
+  const pkgList = validPackageNames(packages).join(' ')
   const script = [
     TIMEOUT_VARS,
     `DEBIAN_FRONTEND=noninteractive $TG apt-get install -y ${DPKG_OPTS} ${pkgList} 2>&1; RC=$?`,
@@ -235,7 +235,7 @@ function lxcAptSelectiveUpgradeCmd(site, vmid, packages) {
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const p = isRoot ? '' : 'sudo '
   // Sanitize package names
-  const pkgList = packages.map(pkg => pkg.replace(/[^a-zA-Z0-9._:+~-]/g, '')).filter(Boolean).join(' ')
+  const pkgList = validPackageNames(packages).join(' ')
   const script = [
     TIMEOUT_VARS,
     `echo "[1/2] Updating package lists..."`,
@@ -252,7 +252,7 @@ function lxcAptSelectiveUpgradeCmd(site, vmid, packages) {
 function nodeAptSelectiveUpgradeCmd(site, packages) {
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const p = isRoot ? '' : 'sudo '
-  const pkgList = packages.map(pkg => pkg.replace(/[^a-zA-Z0-9._:+~-]/g, '')).filter(Boolean).join(' ')
+  const pkgList = validPackageNames(packages).join(' ')
   const script = [
     TIMEOUT_VARS,
     `echo "[1/2] Updating package lists..."`,
@@ -612,7 +612,7 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
       const script = packages && packages.length > 0
         ? [
             `DEBIAN_FRONTEND=noninteractive apt-get update -qq ${APT_TIMEOUT_OPTS} 2>&1 || true`,
-            `DEBIAN_FRONTEND=noninteractive apt-get install --only-upgrade -y ${DPKG_OPTS} ${packages.map(p => p.replace(/[^a-zA-Z0-9._:+~-]/g, '')).join(' ')} 2>&1; RC=$?`,
+            `DEBIAN_FRONTEND=noninteractive apt-get install --only-upgrade -y ${DPKG_OPTS} ${validPackageNames(packages).join(' ')} 2>&1; RC=$?`,
             `exit $RC`
           ].join('; ')
         : [
