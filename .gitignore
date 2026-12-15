@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker local overrides
+docker-compose.override.yml
+
+# OS
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Secrets and keys
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*
+
+# Local tooling, never push
+.claude/
+.claude-flow/
+.swarm/
+.mcp.json
+CLAUDE.md
+agentdb.rvf*
+ruvector.db
