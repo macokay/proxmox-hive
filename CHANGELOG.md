@@ -5,7 +5,11 @@ All notable changes to Proxmox Hive are documented here.
 ## [Unreleased]
 
 ### Security
-- The dashboard build tool `vite` is updated from 8.2.1 to 8.2.4. This clears six advisories in its development server, including one high severity advisory in `launch-editor`. They affect the dev server only, and the built dashboard is unchanged
+- The dashboard build tool `vite` is updated from 8.2.1 to 8.4.4. This clears six advisories in its development server, including one high severity advisory in `launch-editor`. They affect the dev server only, and the built dashboard is unchanged
+- The server dependency `ws` is updated from 8.21.3 to 8.23.0. This clears a high severity advisory: unbounded automatic pong responses could exhaust memory
+
+### Changed
+- The SSH setup instructions in the README, the setup help and the project site no longer call the `pvehive` user restricted. The old sudo rule (`apt*,pct`) did not cover `qm`, `timeout` or `dpkg`, which Hive runs, so VM checks and node updates would have been refused with it. The instructions now create the user with passwordless sudo, the same rule the setup wizard has always used. Hive's behaviour is unchanged
 
 ## [1.0.32] - 2026-11-26
 

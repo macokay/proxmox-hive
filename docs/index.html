@@ -551,7 +551,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
         </button>
       </div>
       <div class="hero-meta">
-        <span class="mono">MIT-adjacent · Non-commercial</span>
+        <span class="mono">MIT license</span>
         <span class="sep">·</span>
         <span class="mono">Docker ready</span>
       </div>
@@ -626,7 +626,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         </div>
         <h3>VM updates</h3>
-        <p>Detects pending packages via QEMU guest agent. Debian- and Ubuntu-based guests covered out of the box.</p>
+        <p>Detects pending packages via QEMU guest agent. Debian- and Ubuntu-based guests covered out of the box. Windows guests show as not supported.</p>
       </article>
 
       <article class="feature" data-accent="orange">
@@ -642,7 +642,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
         </div>
         <h3>Live terminal</h3>
-        <p>Watch <span class="mono">apt-get</span> stream straight back over WebSocket. No more “did that actually run?”</p>
+        <p>Watch <span class="mono">apt-get</span> stream straight back over WebSocket. No more “did that actually run?” Every run is kept in History for 7, 14 or 30 days.</p>
       </article>
 
       <article class="feature" data-accent="violet">
@@ -842,18 +842,18 @@ docker compose up -d</code><button class="copy-btn" data-copy="#code-manual">Cop
 
     <div class="tabs" data-tabs="ssh">
       <div class="tab-list" role="tablist">
-        <button class="tab active" data-tab="a" role="tab"><span class="badge-rec">Recommended</span>A · Restricted user + key</button>
+        <button class="tab active" data-tab="a" role="tab"><span class="badge-rec">Recommended</span>A · Dedicated user + key</button>
         <button class="tab" data-tab="b" role="tab">B · Root + SSH key</button>
         <button class="tab" data-tab="c" role="tab"><span class="badge-warn">Not recommended</span>C · Password</button>
       </div>
 
       <div class="tab-panel active" data-panel="a">
-        <p class="panel-lede">A dedicated low-privilege user. SSH key only. Limits blast radius if credentials ever leak.</p>
+        <p class="panel-lede">A dedicated user with passwordless sudo. SSH key only, so Hive never logs in as root and one key revokes its access.</p>
         <div class="step-block">
-          <div class="step-head"><span class="step-num">1</span><span class="step-title">Create user + restricted sudo</span></div>
+          <div class="step-head"><span class="step-num">1</span><span class="step-title">Create user + sudo access</span></div>
           <pre class="code"><code id="code-a1">apt install sudo -y
 adduser pvehive --disabled-password --gecos ""
-echo "pvehive ALL=(ALL) NOPASSWD: /usr/bin/apt*,/usr/sbin/pct" | tee /etc/sudoers.d/pvehive
+printf 'Defaults:pvehive !requiretty\npvehive ALL=(ALL) NOPASSWD: ALL\n' &gt; /etc/sudoers.d/pvehive
 chmod 440 /etc/sudoers.d/pvehive</code><button class="copy-btn" data-copy="#code-a1">Copy</button></pre>
         </div>
         <div class="step-block">
@@ -897,7 +897,7 @@ chmod 600 ~/.ssh/authorized_keys</code><button class="copy-btn" data-copy="#code
           <div class="step-head"><span class="step-num">1</span><span class="step-title">Create user with password</span></div>
           <pre class="code"><code id="code-c1">apt install sudo -y
 adduser pvehive --gecos ""
-echo "pvehive ALL=(ALL) NOPASSWD: /usr/bin/apt*,/usr/sbin/pct" | tee /etc/sudoers.d/pvehive
+printf 'Defaults:pvehive !requiretty\npvehive ALL=(ALL) NOPASSWD: ALL\n' &gt; /etc/sudoers.d/pvehive
 chmod 440 /etc/sudoers.d/pvehive
 passwd pvehive</code><button class="copy-btn" data-copy="#code-c1">Copy</button></pre>
         </div>
@@ -931,7 +931,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
           <li>LXC containers must be <b>running</b> to have packages checked or updated.</li>
           <li>VM package detection requires the <b>QEMU guest agent</b>.</li>
           <li>One Proxmox node per site.</li>
-          <li>Unrecognised guest OSes show an <span class="mono">Unsupported OS</span> badge and are skipped.</li>
+          <li>Unrecognised guest OSes show an <span class="mono">Unsupported OS</span> badge and are skipped. Windows VMs show as not supported.</li>
         </ul>
       </div>
     </div>
@@ -946,7 +946,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
     <div class="faq">
       <details open>
         <summary>Is this safe to point at my production Proxmox?</summary>
-        <p>Option A (restricted user + SSH key) was designed for exactly this. The <span class="mono">pvehive</span> user can only run <span class="mono">apt</span> and <span class="mono">pct</span> via sudo - nothing else. Start there.</p>
+        <p>Option A (dedicated user + SSH key) is the safest setup. Be aware that the <span class="mono">pvehive</span> user has passwordless sudo: Hive needs <span class="mono">qm</span>, <span class="mono">pct</span> and <span class="mono">apt-get</span>, and each of those can run commands as root. Treat the key like a root key and keep Hive on a trusted network.</p>
       </details>
       <details>
         <summary>Does it actually apply updates or just show them?</summary>
@@ -954,7 +954,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
       </details>
       <details>
         <summary>Will it work with Jellyfin / Plex / the *arr stack?</summary>
-        <p>Yes. Hive detects new releases of Plex, Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, and more - alongside regular apt packages.</p>
+        <p>Yes. Hive detects new releases of Plex, Jellyfin, Sonarr, Radarr, Prowlarr, Lidarr, Readarr and Overseerr/Seerr - alongside regular apt packages.</p>
       </details>
       <details>
         <summary>How does self-update work?</summary>
@@ -966,7 +966,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
       </details>
       <details>
         <summary>What’s the license?</summary>
-        <p>Free for personal, non-commercial use. Attribution appreciated. Commercial use is not permitted. See the repo for full terms.</p>
+        <p>MIT. Free to use, modify and share, including commercially. See the LICENSE file in the repo for the full text.</p>
       </details>
     </div>
   </section>
@@ -1019,7 +1019,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
     <div class="footer-bottom mono">
       <span>Built by <a href="https://github.com/macokay" target="_blank" rel="noopener">Mac O Kay</a>.</span>
       <span class="sep">·</span>
-      <span>Non-commercial · attribution appreciated.</span>
+      <span>MIT license.</span>
     </div>
   </footer>
 

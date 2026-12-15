@@ -165,7 +165,7 @@ function SSHStep({ data, onChange, onNext }) {
     <div className="fade-up space-y-5">
       <div>
         <h2 className="text-xl font-semibold text-white mb-1">SSH Access</h2>
-        <p className="text-sm text-muted">Create a dedicated user on your Proxmox host with limited sudo access.</p>
+        <p className="text-sm text-muted">Create a dedicated user on your Proxmox host with passwordless sudo access.</p>
 
         <div className="mt-4 space-y-2 font-sans">
 
@@ -175,7 +175,7 @@ function SSHStep({ data, onChange, onNext }) {
               className="w-full px-4 py-2.5 flex items-center justify-between text-left transition-colors hover:bg-base-700/40"
               style={{ background: openOption === 'A' ? 'rgba(79,142,247,0.08)' : undefined }}>
               <div className="flex items-center gap-2">
-                <span className={`font-semibold text-xs ${openOption === 'A' ? 'text-accent' : 'text-white'}`}>Option A — Restricted user + SSH key</span>
+                <span className={`font-semibold text-xs ${openOption === 'A' ? 'text-accent' : 'text-white'}`}>Option A — Dedicated user + SSH key</span>
                 <span className="text-[10px] text-accent/70 bg-accent/10 px-1.5 py-0.5 rounded-full border border-accent/20">Recommended</span>
               </div>
               <div className="flex items-center gap-2">
