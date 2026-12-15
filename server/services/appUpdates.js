@@ -1,8 +1,9 @@
-import { createSSHConnection } from './ssh.js'
+import { createSSHConnection, toVmid } from './ssh.js'
 
 // ─── SSH helpers ──────────────────────────────────────────────────────────────
 
 async function execInLXC(sshConfig, vmid, cmd) {
+  vmid = toVmid(vmid)
   const isRoot = !sshConfig.username || sshConfig.username === 'root'
   const prefix = isRoot ? '' : 'sudo '
   const full = `${prefix}pct exec ${vmid} -- ${cmd}`

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import net from 'net'
 import os from 'os'
-import { createSSHConnection } from '../services/ssh.js'
+import { createSSHConnection, toVmid } from '../services/ssh.js'
 import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
@@ -394,8 +394,13 @@ router.post('/sites/:id/check', (req, res) => {
 })
 
 router.post('/sites/:id/update', async (req, res) => {
-  const { target, vmid, packages } = req.body
-  if (!target) return res.status(400).json({ error: 'Missing target' })
+  const { target, packages: rawPackages } = req.body
+  if (!['node', 'lxc', 'vm'].includes(target)) return res.status(400).json({ error: 'Invalid target' })
+  let vmid
+  if (target !== 'node') {
+    try { vmid = toVmid(req.body.vmid) } catch (e) { return res.status(400).json({ error: e.message }) }
+  }
+  const packages = Array.isArray(rawPackages) ? rawPackages.filter(p => typeof p === 'string') : null
   const site = getSite(req.params.id)
   if (!site) return res.status(404).json({ error: 'Site not found' })
 

@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { createSSHConnection } from './ssh.js'
+import { createSSHConnection, toVmid } from './ssh.js'
 import { detectAppUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
@@ -128,6 +128,7 @@ async function getQMList(site) {
 
 // ostype from qm config; null when it cannot be read
 async function getVmOstype(site, vmid) {
+  vmid = toVmid(vmid)
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const { stdout, code } = await siteExec(site, `${isRoot ? '' : 'sudo '}qm config ${vmid}`)
   return code === 0 ? parseQmOstype(stdout) : null
@@ -135,6 +136,7 @@ async function getVmOstype(site, vmid) {
 
 // Execute a command inside a VM via QEMU guest agent
 async function qmGuestExecSimple(site, vmid, cmd, timeout = 60) {
+  vmid = toVmid(vmid)
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const prefix = isRoot ? '' : 'sudo '
   // Escape single quotes in cmd for embedding in shell string
@@ -507,6 +509,7 @@ const HISTORY_OUTPUT_CAP = 2 * 1024 * 1024
 export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpdates = [], packages = null, { trigger = 'manual', group = null } = {}) {
   const site = getSite(siteId)
   if (!site) return false
+  if (target !== 'node') vmid = toVmid(vmid)
   const { updateApp } = await import('./appUpdater.js')
 
   // Unique key for multi-terminal routing
