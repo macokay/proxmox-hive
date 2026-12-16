@@ -532,6 +532,7 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
     let installed = parseInstalled(output)
     if (installed.length === 0 && ok && !outputHasVersions) installed = plannedPackages(site, target, vmid, packages)
     finishEntry(historyId, { status: ok ? 'success' : 'failed', packages: [...appInstalled, ...installed] })
+    if (ok) pruneLastCheck(siteId, target, vmid, packages, [...appInstalled, ...installed].map(p => p.name))
     broadcast({ type: 'update_done', siteId, target, vmid, success: ok, key: updateKey })
     broadcast({ type: 'history_updated' })
     await notify(site, 'update_complete', { target: targetLabel, success: ok })
@@ -636,6 +637,34 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
   }
 
   return finish(success)
+}
+
+// After a successful update, take what was updated off the last check, so the
+// dashboard stops offering it. Only the ticked packages are not enough: apt also
+// upgrades what a ticked package depends on (login comes along with passwd), so
+// every name the update really touched counts. No selection means everything.
+function pruneLastCheck(siteId, target, vmid, selected, touched) {
+  const s = getSite(siteId)
+  if (!s?.lastCheck) return
+  const done = selected?.length ? new Set([...selected, ...touched]) : null
+  const prune = list => done ? (list || []).filter(p => !done.has(p.name)) : []
+  if (target === 'node') {
+    const packages = prune(s.lastCheck.node?.packages)
+    s.lastCheck.node = { ...s.lastCheck.node, packages, updates: packages.length }
+  } else if (target === 'lxc') {
+    const e = s.lastCheck.lxc?.find(l => l.vmid === vmid)
+    if (!e) return
+    e.packages = prune(e.packages)
+    e.appUpdates = prune(e.appUpdates)
+    e.updates = e.packages.length + e.appUpdates.length
+  } else if (target === 'vm') {
+    const e = s.lastCheck.vms?.find(v => v.vmid === vmid)
+    if (!e) return
+    e.packages = prune(e.packages)
+    e.updates = e.packages.length
+  }
+  saveSite(s)
+  broadcast({ type: 'status_update', siteId: s.id, lastCheck: s.lastCheck })
 }
 
 // dnf/yum summaries and empty VM output carry no parseable versions; the last
