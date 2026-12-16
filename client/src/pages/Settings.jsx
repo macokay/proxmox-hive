@@ -494,10 +494,14 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       const keys = path.split('.')
       let obj = next
       for (let i = 0; i < keys.length - 1; i++) {
-        if (!obj[keys[i]]) obj[keys[i]] = {}
-        obj = obj[keys[i]]
+        const key = keys[i]
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') return prev
+        if (!obj[key]) obj[key] = {}
+        obj = obj[key]
       }
-      obj[keys[keys.length - 1]] = value
+      const last = keys[keys.length - 1]
+      if (last === '__proto__' || last === 'constructor' || last === 'prototype') return prev
+      obj[last] = value
       return next
     })
   }
