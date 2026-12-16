@@ -1,12 +1,12 @@
 import { Router } from 'express'
 import net from 'net'
 import os from 'os'
-import { createSSHConnection, toVmid, toVmidList, toPackageNames } from '../services/ssh.js'
+import { createSSHConnection, toVmid, toVmidList, validVmids, toPackageNames } from '../services/ssh.js'
 import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
 } from '../services/config.js'
-import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, parseLXCList, parseQMList } from '../services/scheduler.js'
+import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, getPctList, parseLXCList, parseQMList } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
 import { getHistory } from '../services/history.js'
 import { broadcast } from '../broadcast.js'
@@ -120,6 +120,26 @@ router.patch('/sites/:id', async (req, res) => {
     if (incoming.ssh?.privateKey === '[set]' || incoming.ssh?.privateKey === '') incoming.ssh.privateKey = existing.ssh?.privateKey
     if (incoming.ssh?.password === '[set]' || incoming.ssh?.password === '') incoming.ssh.password = existing.ssh?.password
 
+    // knownLXC is what the node listed last time. It is the server's own
+    // bookkeeping, so the copy in the request is only read, never stored.
+    const seenByClient = Array.isArray(incoming.knownLXC) ? new Set(incoming.knownLXC) : null
+    delete incoming.knownLXC
+    if (incoming.autoMonitorLXC !== undefined) incoming.autoMonitorLXC = incoming.autoMonitorLXC === true
+    let knownLXC = existing.knownLXC
+    const newHost = incoming.ssh?.host !== undefined && incoming.ssh.host !== existing.ssh?.host
+    if (!(incoming.autoMonitorLXC ?? existing.autoMonitorLXC)) {
+      knownLXC = undefined
+    } else if (!existing.autoMonitorLXC || newHost) {
+      // Just switched on (or another host): what is there now is not new. If the
+      // node cannot be reached, the next check records it instead.
+      const list = await getPctList({ ssh: incoming.ssh || existing.ssh }).catch(() => null)
+      knownLXC = list?.ok ? Object.keys(parseLXCList(list.output)).map(Number) : undefined
+    } else if (incoming.monitoredLXC && seenByClient) {
+      // Keep what a check added after the settings page was loaded
+      const added = validVmids(existing.monitoredLXC).filter(v => knownLXC?.includes(v) && !seenByClient.has(v))
+      incoming.monitoredLXC = [...new Set([...incoming.monitoredLXC, ...added])]
+    }
+
     // Sync lastCheck.lxc with new monitoredLXC
     let lastCheck = existing.lastCheck
     if (lastCheck && incoming.monitoredLXC) {
@@ -166,7 +186,7 @@ router.patch('/sites/:id', async (req, res) => {
       lastCheck.vms = (lastCheck.vms || []).filter(v => monitoredSet.has(v.vmid))
     }
 
-    const updated = { ...existing, ...incoming, lastCheck }
+    const updated = { ...existing, ...incoming, knownLXC, lastCheck }
     saveSite(updated)
     initSiteScheduler(updated)
     if (lastCheck) broadcast({ type: 'status_update', siteId: updated.id, lastCheck })

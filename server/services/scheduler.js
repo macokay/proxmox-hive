@@ -107,12 +107,28 @@ async function siteExecStream(site, cmd, onData, onDone, execTimeout = STREAM_TI
 }
 
 // pct list works directly as root; with sudo for restricted user
-async function getPctList(site) {
-  let result = await siteExec(site, 'pct list')
-  if (result.code !== 0 || !result.stdout.trim()) {
-    result = await siteExec(site, 'sudo pct list')
-  }
-  return result.stdout
+// `ok` tells an empty node apart from a command that failed.
+export async function getPctList(site) {
+  const first = await siteExec(site, 'pct list')
+  if (first.code === 0 && first.stdout.trim()) return { output: first.stdout, ok: true }
+  const second = await siteExec(site, 'sudo pct list')
+  if (second.code === 0) return { output: second.stdout, ok: true }
+  return { output: second.stdout, ok: first.code === 0 }
+}
+
+// With "monitor new containers" on, a container the node did not list last time
+// is added to the monitored list. knownLXC is that last listing, so a container
+// you untick stays unticked. With no listing yet, this one is only recorded.
+function adoptNewContainers(siteId, list) {
+  const site = getSite(siteId)
+  const monitored = validVmids(site?.monitoredLXC)
+  if (!site?.autoMonitorLXC || !list.ok) return monitored
+  const found = Object.keys(parseLXCList(list.output)).map(Number)
+  const known = Array.isArray(site.knownLXC) ? new Set(site.knownLXC) : null
+  const added = known ? found.filter(v => !known.has(v) && !monitored.includes(v)) : []
+  if (added.length) console.log(`[${site.name}] Now monitoring new container(s): ${added.join(', ')}`)
+  saveSite({ ...site, knownLXC: found, monitoredLXC: [...monitored, ...added] })
+  return [...monitored, ...added]
 }
 
 // qm list for VMs
@@ -366,10 +382,10 @@ export async function runCheck(siteId) {
     results.node = { updates: nodePackages.length, packages: nodePackages }
 
     // ── LXC containers ──
-    const lxcListOut = await getPctList(site)
-    const lxcMap = parseLXCList(lxcListOut)
+    const lxcList = await getPctList(site)
+    const lxcMap = parseLXCList(lxcList.output)
 
-    for (const vmid of validVmids(site.monitoredLXC)) {
+    for (const vmid of adoptNewContainers(siteId, lxcList)) {
       const lxcInfo = lxcMap[vmid] || { name: `CT-${vmid}`, status: 'unknown' }
       try {
         if (lxcInfo.status !== 'running') {
@@ -481,8 +497,10 @@ export async function runCheck(siteId) {
     console.error(`[${site.name}] Check failed:`, e.message)
   }
 
-  const updated = { ...site, lastCheck: results }
-  saveSite(updated)
+  // Read the site again: settings saved while the check ran must not be undone,
+  // and a site deleted meanwhile must stay deleted.
+  const current = getSite(siteId)
+  if (current) saveSite({ ...current, lastCheck: results })
   broadcast({ type: 'check_complete', siteId, data: results })
 
   const totalUpdates = results.node.updates
@@ -492,7 +510,8 @@ export async function runCheck(siteId) {
   if (totalUpdates > 0) {
     await notify(site, 'updates_found', {
       nodeUpdates: results.node.updates,
-      lxcUpdates: results.lxc.map(l => ({ ...l, updates: (l.packages?.length || 0) + (l.appUpdates?.length || 0) }))
+      lxcUpdates: results.lxc.map(l => ({ ...l, updates: (l.packages?.length || 0) + (l.appUpdates?.length || 0) })),
+      vmUpdates: results.vms.map(v => ({ ...v, updates: v.packages?.length || 0 }))
     })
   } else if (site.notifications?.notifyNoUpdates) {
     await notify(site, 'check_complete_no_updates', {})
