@@ -47,15 +47,39 @@ export async function fetchLatestRelease() {
   return match[1]
 }
 
-export async function fetchLatestDevCommit() {
-  const r = await fetch('https://api.github.com/repos/macokay/proxmox-hive/commits/dev', {
-    headers: { 'User-Agent': 'proxmox-hive' }
-  })
-  if (!r.ok) throw new Error(`GitHub API ${r.status}`)
-  const data = await r.json()
-  return data.sha?.slice(0, 7) || null
+// The APP_VERSION baked into the published :dev image. The newest commit on dev
+// is not the same thing: it can have no image yet, or none at all, and asking for
+// an update to it installs the same build again on every check.
+export async function fetchDevImageVersion() {
+  const repo = 'https://ghcr.io/v2/macokay/proxmox-hive'
+  try {
+    const tokenRes = await fetch(
+      'https://ghcr.io/token?scope=repository:macokay/proxmox-hive:pull&service=ghcr.io',
+      { headers: { 'User-Agent': 'proxmox-hive' } }
+    )
+    if (!tokenRes.ok) return null
+    const { token } = await tokenRes.json()
+    const get = async path => {
+      const r = await fetch(`${repo}/${path}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json' }
+      })
+      if (!r.ok) throw new Error(`ghcr ${r.status}`)
+      return r.json()
+    }
+    let manifest = await get('manifests/dev')
+    if (manifest.manifests) {
+      const arch = process.arch === 'arm64' ? 'arm64' : 'amd64'
+      const match = manifest.manifests.find(m => m.platform?.os === 'linux' && m.platform.architecture === arch)
+        || manifest.manifests[0]
+      manifest = await get(`manifests/${match.digest}`)
+    }
+    const { config } = await get(`blobs/${manifest.config.digest}`)
+    const entry = (config.Env || []).find(e => e.startsWith('APP_VERSION='))
+    return entry ? entry.slice('APP_VERSION='.length) : null
+  } catch {
+    return null
+  }
 }
-
 
 export async function isDockerImageAvailable(tag) {
   try {
@@ -81,26 +105,28 @@ export function isUpdateAvailable(current, latest) {
   return versionIsNewer(latest, base)
 }
 
-export function isDevUpdateAvailable(current, latestSha) {
-  if (!latestSha) return false
-  const currentSha = current.includes('-') ? current.split('-').pop() : null
-  return currentSha !== latestSha
+// "1.0.39-abc1234" -> "abc1234"; a release build has no commit in its version
+const buildSha = version => (version.includes('-') ? version.split('-').pop() : null)
+
+export function isDevUpdateAvailable(current, devSha) {
+  if (!devSha) return false
+  return buildSha(current) !== devSha
 }
 
 // With beta updates on, the newest build wins whether it came from a release or
-// from the dev branch, so something has to decide which of the two that is.
-// dev normally contains the latest release, but a fix landed straight on main
-// does not reach dev, and then the release is the newer one.
-export async function isDevAheadOfRelease(releaseVersion) {
-  if (!releaseVersion) return false
+// from the dev branch, so something has to decide which of the two that is. The
+// :dev image counts when it contains the latest release and changes something on
+// top of it. Merge commits alone do not: they give the same files again.
+async function isDevImageAhead(releaseVersion, devVersion) {
+  if (versionIsNewer(releaseVersion, devVersion.split('-')[0])) return false
   try {
     const r = await fetch(
-      `https://api.github.com/repos/macokay/proxmox-hive/compare/v${releaseVersion}...dev`,
+      `https://api.github.com/repos/macokay/proxmox-hive/compare/v${releaseVersion}...${buildSha(devVersion)}`,
       { headers: { 'User-Agent': 'proxmox-hive' } }
     )
     if (!r.ok) return false
     const data = await r.json()
-    return (data.ahead_by || 0) > 0
+    return (data.ahead_by || 0) > 0 && (data.files || []).length > 0
   } catch {
     // Never move an install onto dev because a lookup failed — fall back to releases.
     return false
@@ -113,10 +139,12 @@ export async function resolveUpdate(betaUpdates) {
   const current = getCurrentVersion()
   const latest = await fetchLatestRelease()
 
-  if (betaUpdates && await isDevAheadOfRelease(latest)) {
-    const latestSha = await fetchLatestDevCommit()
-    const updateAvailable = isDevUpdateAvailable(current, latestSha) && await isDockerImageAvailable('dev')
-    return { current, latest: 'dev', latestSha, updateAvailable, beta: true }
+  if (betaUpdates) {
+    const dev = await fetchDevImageVersion()
+    if (dev && buildSha(dev) && await isDevImageAhead(latest, dev)) {
+      const latestSha = buildSha(dev)
+      return { current, latest: 'dev', latestSha, updateAvailable: isDevUpdateAvailable(current, latestSha), beta: true }
+    }
   }
 
   const updateAvailable = isUpdateAvailable(current, latest) && await isDockerImageAvailable(latest)
@@ -143,7 +171,32 @@ export function getDockerHostname() {
   return _dockerHostname
 }
 
-export async function applySelfUpdate(onLog, beta = false, knownVersion = null) {
+// The startup check, the 15 minute check, the daily group and the button can all
+// ask at once, and two helpers recreating the container leave it stopped. A call
+// stays claimed after it succeeds, because the restart is still to come; the
+// timeout frees it if the restart never happens.
+export function singleFlight(fn, holdMs, onBusy = () => {}) {
+  let busy = false
+  return async (...args) => {
+    if (busy) return onBusy(...args)
+    busy = true
+    try {
+      await fn(...args)
+      setTimeout(() => { busy = false }, holdMs).unref()
+    } catch (e) {
+      busy = false
+      throw e
+    }
+  }
+}
+
+export const applySelfUpdate = singleFlight(
+  runSelfUpdate,
+  5 * 60 * 1000,
+  onLog => onLog('An update of Proxmox Hive is already in progress\n')
+)
+
+async function runSelfUpdate(onLog, beta = false, knownVersion = null) {
   if (!checkDockerSocket()) {
     onLog('ERROR: Docker socket not mounted into container.\n\n')
     onLog('Your docker-compose.yml is missing required volume mounts.\n')

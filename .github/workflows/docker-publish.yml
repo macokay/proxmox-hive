@@ -7,6 +7,8 @@ on:
       - dev
     tags:
       - 'v*'
+  # release.yml starts a dev build after merging main into dev: its push does not
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,29 +41,32 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            # Versions have four numbers, which type=semver does not accept
+            type=match,pattern=v(.*),group=1
+            type=match,pattern=v(\d+\.\d+),group=1
             # v-prefixed alias: releases up to 1.0.25 probe ghcr for "v<version>"
             # before offering an update, and that tag never existed, so those
             # installs never saw one. Keep publishing it for them.
-            type=semver,pattern=v{{version}}
+            type=ref,event=tag
 
       - name: Resolve app version
         id: appver
         run: |
           DESC=$(git describe --tags --always 2>/dev/null || echo "dev")
           SHA=$(git rev-parse --short HEAD)
+          # A.B.C.D, or A.B.C for tags made before the fourth number
+          V='[0-9]+(\.[0-9]+){2,3}'
           if [[ "$GITHUB_REF" == "refs/heads/dev" ]]; then
             # Dev builds always carry SHA so they never look like a clean release
-            if [[ "$DESC" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            if [[ "$DESC" =~ ^v($V) ]]; then
               echo "value=${BASH_REMATCH[1]}-${SHA}" >> $GITHUB_OUTPUT
             else
               echo "value=${SHA}" >> $GITHUB_OUTPUT
             fi
-          elif [[ "$DESC" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+          elif [[ "$DESC" =~ ^v($V)$ ]]; then
             echo "value=${BASH_REMATCH[1]}" >> $GITHUB_OUTPUT
-          elif [[ "$DESC" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+-g([a-f0-9]+)$ ]]; then
-            echo "value=${BASH_REMATCH[1]}-${BASH_REMATCH[2]}" >> $GITHUB_OUTPUT
+          elif [[ "$DESC" =~ ^v($V)-[0-9]+-g([a-f0-9]+)$ ]]; then
+            echo "value=${BASH_REMATCH[1]}-${BASH_REMATCH[3]}" >> $GITHUB_OUTPUT
           else
             echo "value=${DESC#v}" >> $GITHUB_OUTPUT
           fi
