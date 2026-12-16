@@ -4,6 +4,14 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.38] - 2026-12-16
+
+### Fixed
+- The **Check failed** alert is now sent. It was offered on every channel, but nothing ever sent it. You get one message per check, listing what could not be checked: the whole site, the container or VM list, or single containers and VMs
+- The **All up to date** alert is now sent too, to the channels that have it ticked. It never was. A check in which something failed is not reported as up to date
+- A container where Hive cannot run its commands, or cannot list updates, now shows **Check failed** with the reason. Before, it could show up to date, "Unsupported OS" or offline
+- The dashboard no longer says "Everything is up to date" when part of the check failed. It says "Check incomplete"
+
 ## [1.0.37] - 2026-12-16
 
 ### Added

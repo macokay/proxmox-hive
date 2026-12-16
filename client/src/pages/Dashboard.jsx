@@ -307,6 +307,9 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const totalUpdates = (nodeData?.updates || 0)
     + lxcData.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
     + vmData.reduce((a, v) => a + (v.packages?.length || 0), 0)
+  // Something that could not be checked must not be summed up as up to date
+  const listErrors = site.lastCheck?.listErrors || []
+  const checkIncomplete = !!site.lastCheck?.error || listErrors.length > 0 || [...lxcData, ...vmData].some(g => g.error)
 
   // All selectable (updatable) containers
   const updatableLXC = lxcData.filter(l => ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running)
@@ -372,11 +375,12 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
 
       {!checking && site.lastCheck && (
         <div className={`card px-5 py-4 mb-8 flex items-center gap-4 fade-up ${totalUpdates > 0 ? 'border-accent/30' : ''}`}>
-          <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
+          <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : checkIncomplete ? '/cross.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
-              {totalUpdates > 0 ? `${totalUpdates} update${totalUpdates !== 1 ? 's' : ''} available` : 'Everything is up to date'}
+              {totalUpdates > 0 ? `${totalUpdates} update${totalUpdates !== 1 ? 's' : ''} available` : checkIncomplete ? 'Check incomplete' : 'Everything is up to date'}
             </div>
+            {listErrors.map(e => <div key={e} className="text-xs text-danger/80 mt-0.5">{e}</div>)}
             <div className="text-xs text-muted mt-0.5">Next check: {site.schedule?.times?.join(' and ')}</div>
           </div>
           {totalUpdates > 0 && (

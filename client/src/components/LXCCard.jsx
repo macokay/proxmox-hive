@@ -96,6 +96,8 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
             <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border italic">Pending check</span>
           ) : !lxc.running ? (
             <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">Offline</span>
+          ) : lxc.error ? (
+            <span className="text-xs px-2.5 py-1 rounded-full bg-danger/10 text-danger border border-danger/20">Check failed</span>
           ) : lxc.pm === 'unknown' ? (
             <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">Unsupported OS</span>
           ) : hasUpdates ? (

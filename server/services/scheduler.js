@@ -135,11 +135,11 @@ function adoptNewContainers(siteId, list) {
 async function getQMList(site) {
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const prefix = isRoot ? '' : 'sudo '
-  let result = await siteExec(site, `${prefix}qm list`)
-  if (result.code !== 0 || !result.stdout.trim()) {
-    result = await siteExec(site, 'sudo qm list')
-  }
-  return result.stdout
+  const first = await siteExec(site, `${prefix}qm list`)
+  if (first.code === 0 && first.stdout.trim()) return { output: first.stdout, ok: true }
+  const second = await siteExec(site, 'sudo qm list')
+  if (second.code === 0) return { output: second.stdout, ok: true }
+  return { output: second.stdout, ok: first.code === 0 }
 }
 
 // ostype from qm config; null when it cannot be read
@@ -284,16 +284,26 @@ function nodeAptSelectiveUpgradeCmd(site, packages) {
 
 // ─── Package manager detection ───────────────────────────────────────────────
 
+// 'unknown' is a system Hive has no package manager for. null means the
+// container could not run the command at all.
 async function detectLxcPackageManager(site, vmid) {
   const cmd = pctExecCmd(site, vmid,
     `sh -c 'command -v apk >/dev/null 2>&1 && echo apk || command -v dnf >/dev/null 2>&1 && echo dnf || command -v yum >/dev/null 2>&1 && echo yum || command -v apt-get >/dev/null 2>&1 && echo apt || echo unknown'`
   )
   try {
-    const { stdout } = await siteExec(site, cmd)
+    const { stdout, code } = await siteExec(site, cmd)
+    if (code !== 0) return null
     return stdout.trim().split('\n').pop().trim() || 'unknown'
   } catch {
-    return 'unknown'
+    return null
   }
+}
+
+// The package list of a container. A failed command must not read as "no updates".
+async function listUpgradable(site, vmid, command) {
+  const { stdout, code } = await siteExec(site, pctExecCmd(site, vmid, command))
+  if (code !== 0) throw new Error(`Could not list updates (exit ${code})`)
+  return stdout
 }
 
 function lxcApkUpgradeCmd(site, vmid) {
@@ -372,12 +382,15 @@ export async function runCheck(siteId) {
     node: { updates: 0, packages: [] },
     lxc: [],
     vms: [],
-    error: null
+    error: null,
+    listErrors: []
   }
+  const listFailures = results.listErrors
 
   try {
     await siteExec(site, aptUpdateCmd(site))
-    const { stdout: nodeOut } = await siteExec(site, 'apt list --upgradable 2>/dev/null')
+    const { stdout: nodeOut, code: nodeCode } = await siteExec(site, 'apt list --upgradable 2>/dev/null')
+    if (nodeCode !== 0) listFailures.push(`Could not list the node's updates (exit ${nodeCode})`)
     const nodePackages = parseAptOutput(nodeOut)
     results.node = { updates: nodePackages.length, packages: nodePackages }
 
@@ -385,7 +398,10 @@ export async function runCheck(siteId) {
     const lxcList = await getPctList(site)
     const lxcMap = parseLXCList(lxcList.output)
 
-    for (const vmid of adoptNewContainers(siteId, lxcList)) {
+    const monitoredCts = adoptNewContainers(siteId, lxcList)
+    if (!lxcList.ok && monitoredCts.length) listFailures.push('Could not list the containers (pct list failed)')
+
+    for (const vmid of monitoredCts) {
       const lxcInfo = lxcMap[vmid] || { name: `CT-${vmid}`, status: 'unknown' }
       try {
         if (lxcInfo.status !== 'running') {
@@ -394,16 +410,15 @@ export async function runCheck(siteId) {
         }
 
         const pm = await detectLxcPackageManager(site, vmid)
+        if (!pm) throw new Error('Could not run commands in the container (pct exec failed)')
 
         let packages = []
         if (pm === 'apt') {
           await siteExec(site, pctExecCmd(site, vmid, 'apt-get update -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 2>/dev/null || true'), 120000)
-          const { stdout } = await siteExec(site, pctExecCmd(site, vmid, 'apt list --upgradable 2>/dev/null'))
-          packages = parseAptOutput(stdout)
+          packages = parseAptOutput(await listUpgradable(site, vmid, 'apt list --upgradable 2>/dev/null'))
         } else if (pm === 'apk') {
           await siteExec(site, pctExecCmd(site, vmid, 'apk update -q 2>/dev/null || true'))
-          const { stdout } = await siteExec(site, pctExecCmd(site, vmid, 'apk list --upgradable 2>/dev/null'))
-          packages = parseApkOutput(stdout)
+          packages = parseApkOutput(await listUpgradable(site, vmid, 'apk list --upgradable 2>/dev/null'))
         } else if (pm === 'dnf' || pm === 'yum') {
           const { stdout } = await siteExec(site, pctExecCmd(site, vmid, `${pm} check-update 2>/dev/null; true`))
           packages = parseDnfOutput(stdout)
@@ -427,7 +442,7 @@ export async function runCheck(siteId) {
           .map(p => keptBackNames.has(p.name) ? { ...p, keptBack: true } : p)
         results.lxc.push({ vmid, name: lxcInfo.name, updates: filteredPkgs.length + appUpdates.length, packages: filteredPkgs, appUpdates, running: true, pm })
       } catch (e) {
-        results.lxc.push({ vmid, name: lxcInfo.name, updates: 0, packages: [], appUpdates: [], running: false, error: e.message })
+        results.lxc.push({ vmid, name: lxcInfo.name, updates: 0, packages: [], appUpdates: [], running: true, error: e.message })
       }
     }
 
@@ -436,10 +451,12 @@ export async function runCheck(siteId) {
     if (monitoredVmids.length > 0) {
       let vmMap = {}
       try {
-        const vmListOut = await getQMList(site)
-        vmMap = parseQMList(vmListOut)
+        const vmList = await getQMList(site)
+        vmMap = parseQMList(vmList.output)
+        if (!vmList.ok) listFailures.push('Could not list the VMs (qm list failed)')
       } catch (e) {
         console.error(`[${site.name}] Failed to list VMs: ${e.message}`)
+        listFailures.push(`Could not list the VMs: ${e.message}`)
       }
 
       for (const vmid of monitoredVmids) {
@@ -507,13 +524,26 @@ export async function runCheck(siteId) {
     + results.lxc.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
     + results.vms.reduce((a, v) => a + (v.packages?.length || 0), 0)
 
+  // Everything that could not be checked. A check with any of these in it must
+  // never be reported as "all up to date".
+  const errors = [
+    ...(results.error ? [results.error] : []),
+    ...listFailures,
+    ...results.lxc.filter(l => l.error).map(l => `${l.name} (CT ${l.vmid}): ${l.error}`),
+    ...results.vms.filter(v => v.error).map(v => `${v.name} (VM ${v.vmid}): ${v.error}`),
+  ]
+
   if (totalUpdates > 0) {
     await notify(site, 'updates_found', {
       nodeUpdates: results.node.updates,
       lxcUpdates: results.lxc.map(l => ({ ...l, updates: (l.packages?.length || 0) + (l.appUpdates?.length || 0) })),
       vmUpdates: results.vms.map(v => ({ ...v, updates: v.packages?.length || 0 }))
     })
-  } else if (site.notifications?.notifyNoUpdates) {
+  }
+  // Which channels get these two is decided per channel, inside notify()
+  if (errors.length) {
+    await notify(site, 'check_failed', { errors })
+  } else if (totalUpdates === 0) {
     await notify(site, 'check_complete_no_updates', {})
   }
 
