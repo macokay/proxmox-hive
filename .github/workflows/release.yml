@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     env:
       RELEASE_TAG: ${{ github.ref_name }}
 
@@ -71,3 +72,10 @@ jobs:
           git checkout dev
           git merge origin/main --no-edit
           git push origin dev
+
+      # A push made with GITHUB_TOKEN starts no workflows, so without this the
+      # newest commit on dev has no :dev image
+      - name: Build the dev image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run docker-publish.yml --ref dev --repo "${{ github.repository }}"

@@ -28,7 +28,7 @@ Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Impera
 
 ## Releases
 
-Maintainers set the version in `server/package.json`, `client/package.json` and `CHANGELOG.md` in a pull request, merge it, then tag `vX.Y.Z` on `main`. The release workflow checks that the tag matches those files, runs `npm audit`, and creates the GitHub release with the zip. The Docker image is built from the same tag.
+Maintainers set the version in `server/package.json`, `client/package.json` and `CHANGELOG.md` in a pull request, merge it, then tag `vA.B.C.D` on `main` (always four numbers). The release workflow checks that the tag matches those files, runs `npm audit`, and creates the GitHub release with the zip. The Docker image is built from the same tag.
 
 ## License
 
