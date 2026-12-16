@@ -4,6 +4,7 @@
 
 ## Checklist
 
+- [ ] `npm test` passes in `server`
 - [ ] `npm run build` passes in `client`
 - [ ] `npm audit --omit=dev` shows no high or critical findings in `server` and `client`
 - [ ] Tried against a real Proxmox host (or marked as untested below)
