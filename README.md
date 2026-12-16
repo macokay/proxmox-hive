@@ -198,6 +198,19 @@ Hive has no login until you ask for one. Open **Settings → Authentication**, c
 - **Forgot the password?** Add `HIVE_DISABLE_AUTH=1` under `environment:` in `docker-compose.yml`, run `docker compose up -d`, and open Settings → Authentication to set a new password. Then remove the line again. While it is set, the login is off and the stored credentials stay as they were.
 - The password is stored as a salted scrypt hash in `/data/auth.json`. Changing it signs every other session out.
 
+### Snapshots and restore (optional)
+
+Tick containers or VMs under **Settings → Snapshots Before Updates**. Hive then takes a snapshot before each update of them, and the update is not started if that fails. **History** offers **Restore** on the update for as long as the snapshot is kept (7 days by default).
+
+Restoring stops the guest, rolls it back and starts it again if it was running. Everything written since the snapshot is lost.
+
+- The storage must support snapshots (for example LVM-thin, ZFS or Ceph). Containers with a folder or device mounted from the host cannot be snapshotted.
+- On ZFS, Proxmox can only roll back to the newest snapshot of a guest.
+- The Proxmox node itself cannot be snapshotted.
+- Hive cannot restore the guest it runs in. Do that from Proxmox.
+- Deleting a site leaves its snapshots on the host.
+- Anyone who can reach Hive can restore. Turn on the [login](#login-optional) if others can reach it.
+
 ### Data
 
 Sites, SSH credentials and settings are stored in a Docker volume (`proxmox-hive-data`) at `/data/sites.json` inside the container. The login is kept next to it in `/data/auth.json`.

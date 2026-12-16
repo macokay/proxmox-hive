@@ -7,12 +7,26 @@ const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 a
 
 export async function fakeProxmox() {
   const commands = []
-  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null })
+  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null })
   const state = fresh()
 
   async function reply(cmd) {
     const { fail } = state
     if (/apt-get install --only-upgrade|apt-get dist-upgrade/.test(cmd)) return state.upgrade
+
+    if (/pvesh get/.test(cmd)) {
+      const guests = cmd.match(/for g in ([^;]+);/)[1].split(' ')
+      return { out: guests.map(g => `${g} {"hasFeature":${state.noSnapshot.includes(Number(g.split('/')[1])) ? 0 : 1}}`).join('\n') + '\n' }
+    }
+    if (/(pct|qm) snapshot /.test(cmd)) {
+      if (state.onSnapshot) await state.onSnapshot()
+      return fail.snapshot ? { err: 'snapshot feature is not available\n', code: 255 } : {}
+    }
+    if (/(pct|qm) rollback /.test(cmd)) return fail.rollback ? { err: fail.rollback + '\n', code: 255 } : {}
+    if (/(pct|qm) delsnapshot /.test(cmd)) return fail.remove ? { err: fail.remove + '\n', code: 255 } : {}
+    if (/(pct|qm) status /.test(cmd)) return { out: `status: ${state.guestStatus}\n` }
+    const host = cmd.match(/pct exec (\d+) -- hostname$/)
+    if (host) return { out: `${state.hostnames[host[1]] || `ct${host[1]}`}\n` }
 
     if (/^(sudo )?pct list/.test(cmd)) {
       if (fail.pct) return { code: 1 }
@@ -58,6 +72,7 @@ export async function fakeProxmox() {
       if (!answer) return reject()
       const stream = acceptExec()
       if (answer.out) stream.write(answer.out)
+      if (answer.err) stream.stderr.write(answer.err)
       stream.exit(answer.code || 0)
       stream.end()
     })))

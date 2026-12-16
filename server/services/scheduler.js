@@ -3,9 +3,13 @@ import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ss
 import { detectAppUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
-import { broadcast } from '../broadcast.js'
+import { broadcast, getActiveJobs } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, getDockerHostname } from './selfUpdate.js'
-import { startEntry, finishEntry, parseInstalled } from './history.js'
+import { startEntry, finishEntry, updateEntry, parseInstalled } from './history.js'
+import {
+  snapshotName, keepDays, guestCommands, supportCommand, parseSupport,
+  listSnapshots, addSnapshot, removeSnapshot,
+} from './snapshots.js'
 
 // Map of siteId -> array of cron tasks
 const siteTasks = new Map()
@@ -369,6 +373,106 @@ async function warnIfUpgradingOwnDocker(site, vmid, packageNames, onLog) {
   onLog(`The upgrade keeps running inside CT ${vmid} and finishes on its own — reload this page and run a check to see the result.\n`)
 }
 
+// ─── Snapshots ────────────────────────────────────────────────────────────────
+
+const SNAPSHOT_TIMEOUT_MS = 10 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const isRootUser = site => !site.ssh.username || site.ssh.username === 'root'
+const commandsFor = (site, kind, vmid) => guestCommands(kind, toVmid(vmid), isRootUser(site))
+
+export const isBusy = (siteId, kind, vmid) =>
+  getActiveJobs().includes(`${siteId}:${kind === 'node' ? 'node' : `${kind}-${vmid}`}`)
+
+// Runs a command on the host and fails with its last line of output
+async function hostRun(site, cmd) {
+  const { stdout, stderr, code } = await siteExec(site, cmd, SNAPSHOT_TIMEOUT_MS)
+  if (code !== 0) throw new Error((stderr || stdout).trim().split('\n').pop() || `exit ${code}`)
+  return stdout
+}
+
+export async function snapshotSupport(site, guests) {
+  if (!guests.length) return {}
+  return parseSupport(await hostRun(site, supportCommand(guests, isRootUser(site))))
+}
+
+// Rolling back the guest Hive runs in would stop Hive halfway through
+async function isHiveGuest(site, kind, vmid) {
+  const ownHost = getDockerHostname()
+  if (!ownHost) return false
+  try {
+    const { stdout } = kind === 'vm'
+      ? await qmGuestExecSimple(site, vmid, 'hostname', 20)
+      : await siteExec(site, pctExecCmd(site, vmid, 'hostname'), 20000)
+    return stdout.trim().split('\n').pop().trim() === ownHost
+  } catch {
+    return false
+  }
+}
+
+// Removes Hive's own snapshots once they are older than the site keeps them
+async function pruneSnapshots(siteId) {
+  const site = getSite(siteId)
+  if (!site) return
+  const limit = Date.now() - keepDays(site.snapshotKeepDays) * DAY_MS
+  for (const snap of listSnapshots(siteId).filter(s => Date.parse(s.createdAt) < limit)) {
+    if (isBusy(siteId, snap.kind, snap.vmid)) continue
+    try {
+      await hostRun(site, commandsFor(site, snap.kind, snap.vmid).remove(snap.name))
+    } catch (e) {
+      // Already gone (removed by hand, or the guest was deleted): just forget it
+      if (!/does not exist/i.test(e.message)) {
+        console.error(`[${site.name}] Could not remove snapshot ${snap.name} of ${snap.vmid}: ${e.message}`)
+        continue
+      }
+    }
+    removeSnapshot(siteId, snap.vmid, snap.name)
+  }
+}
+
+// A rolled back guest has whatever updates it had back then: show it as not checked
+function markUnchecked(siteId, kind, vmid) {
+  const site = getSite(siteId)
+  const list = site?.lastCheck?.[kind === 'vm' ? 'vms' : 'lxc']
+  const i = list?.findIndex(g => g.vmid === vmid) ?? -1
+  if (i < 0) return
+  const { name, running } = list[i]
+  list[i] = { vmid, name, running, updates: 0, packages: [], appUpdates: [], pending: true }
+  saveSite(site)
+  broadcast({ type: 'status_update', siteId, lastCheck: site.lastCheck })
+}
+
+export async function runRestore(siteId, { target: kind, vmid, snapshot, label }) {
+  const site = getSite(siteId)
+  if (!site) return false
+  const key = `${kind}-${vmid}`
+  broadcast({ type: 'update_start', siteId, target: kind, vmid, targetLabel: `Restore ${label}`, key })
+  const onLog = data => broadcast({ type: 'log', siteId, data, key })
+  const historyId = startEntry({ siteId, siteName: site.name, target: kind, vmid, label, trigger: 'restore' })
+  updateEntry(historyId, { restoredFrom: snapshot })
+
+  let ok = false
+  try {
+    if (await isHiveGuest(site, kind, vmid)) {
+      throw new Error('Proxmox Hive runs in this guest, so it cannot roll it back. Restore it from Proxmox instead.')
+    }
+    const commands = commandsFor(site, kind, vmid)
+    const wasRunning = /status:\s*running/.test(await hostRun(site, commands.status))
+    onLog(`Rolling ${label} back to snapshot ${snapshot}...\n`)
+    onLog(await hostRun(site, commands.rollback(snapshot, wasRunning)))
+    onLog(wasRunning ? '\nDone. It has been started again.\n' : '\nDone. It was stopped and has been left stopped.\n')
+    ok = true
+  } catch (e) {
+    onLog(`\nERROR: ${e.message}\n`)
+  }
+
+  finishEntry(historyId, { status: ok ? 'success' : 'failed' })
+  broadcast({ type: 'update_done', siteId, target: kind, vmid, success: ok, key })
+  broadcast({ type: 'history_updated' })
+  if (ok) markUnchecked(siteId, kind, vmid)
+  return ok
+}
+
 // ─── Check ────────────────────────────────────────────────────────────────────
 
 export async function runCheck(siteId) {
@@ -547,6 +651,7 @@ export async function runCheck(siteId) {
     await notify(site, 'check_complete_no_updates', {})
   }
 
+  await pruneSnapshots(siteId).catch(e => console.error(`[${site.name}] Snapshot cleanup failed:`, e.message))
   return results
 }
 
@@ -564,6 +669,10 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
 
   // Unique key for multi-terminal routing
   const updateKey = target === 'node' ? 'node' : `${target}-${vmid}`
+  if (isBusy(siteId, target, vmid)) {
+    console.log(`[${site.name}] ${updateKey} already has a job running, not starting another`)
+    return false
+  }
 
   broadcast({ type: 'update_start', siteId, target, vmid, targetLabel, key: updateKey })
   let output = ''
@@ -590,6 +699,20 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
 
   let success = true
   try {
+    if (target !== 'node' && validVmids(site.snapshotTargets).includes(vmid)) {
+      const name = snapshotName()
+      onLog(`Taking snapshot ${name} before the update...\n`)
+      try {
+        await hostRun(site, commandsFor(site, target, vmid).create(name))
+      } catch (e) {
+        onLog(`\nERROR: Could not take a snapshot: ${e.message}\n`)
+        onLog(`The update was not started. Untick snapshots for this guest to update it without one.\n`)
+        return finish(false)
+      }
+      addSnapshot({ siteId, vmid, kind: target, name })
+      updateEntry(historyId, { snapshot: name })
+    }
+
     if (target === 'node') {
       const dns = await checkTargetDns(site, null)
       if (!dns.ok) {

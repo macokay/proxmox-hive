@@ -42,14 +42,50 @@ function PackageLine({ pkg }) {
   )
 }
 
-function EntryRow({ entry, showSite }) {
+function RestorePanel({ entry, onCancel, onStarted }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function restore() {
+    setBusy(true); setError(null)
+    try {
+      const r = await fetch(`/api/sites/${entry.siteId}/restore`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ historyId: entry.id })
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`)
+      onStarted()
+    } catch (e) { setError(e.message); setBusy(false) }
+  }
+
+  return (
+    <div className="mx-4 mb-3 p-3 rounded-lg bg-warning/5 border border-warning/20">
+      <p className="text-xs text-warning/90">
+        Roll <strong>{entry.label}</strong> back to how it was before this update, on {dayLabel(entry.startedAt)} at {timeLabel(entry.startedAt)}?
+        Everything written since then is lost: files, databases, settings and later updates. It is stopped while this runs.
+      </p>
+      {error && <p className="text-xs text-danger mt-2">{error}</p>}
+      <div className="flex justify-end gap-2 mt-3">
+        <button className="btn-ghost text-xs" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button className="btn-danger text-xs" onClick={restore} disabled={busy}>{busy ? 'Starting...' : 'Roll back'}</button>
+      </div>
+    </div>
+  )
+}
+
+function EntryRow({ entry, showSite, onRestoreStarted }) {
   const [open, setOpen] = useState(false)
-  const status = STATUS[entry.status] || STATUS.running
+  const [confirming, setConfirming] = useState(false)
+  const isRestore = entry.trigger === 'restore'
+  const status = isRestore && entry.status === 'success'
+    ? { ...STATUS.success, label: 'Restored' }
+    : STATUS[entry.status] || STATUS.running
   const count = entry.packages?.length || 0
   return (
     <div className="border-b border-border last:border-b-0">
+      <div className="flex items-center">
       <button onClick={() => count && setOpen(o => !o)}
-        className={`w-full flex items-center gap-3 px-4 py-2.5 text-left ${count ? 'hover:bg-base-800' : 'cursor-default'} transition-colors`}>
+        className={`flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5 text-left ${count ? 'hover:bg-base-800' : 'cursor-default'} transition-colors`}>
         <span className="font-mono text-xs text-muted w-11 shrink-0">{timeLabel(entry.startedAt)}</span>
         <span className="flex-1 min-w-0 text-sm text-white truncate">
           {entry.label}
@@ -58,9 +94,14 @@ function EntryRow({ entry, showSite }) {
         {entry.trigger === 'auto' && (
           <span className="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded border border-border text-muted shrink-0">auto: {entry.group}</span>
         )}
-        <span className="text-xs text-muted shrink-0 w-20 text-right">{count} package{count === 1 ? '' : 's'}</span>
+        <span className="text-xs text-muted shrink-0 w-20 text-right">{isRestore ? 'rollback' : `${count} package${count === 1 ? '' : 's'}`}</span>
         <span className={`text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${status.cls}`}>{status.label}</span>
       </button>
+      {entry.restorable && (
+        <button onClick={() => setConfirming(c => !c)} className="btn-ghost text-xs shrink-0 mr-3">Restore</button>
+      )}
+      </div>
+      {confirming && <RestorePanel entry={entry} onCancel={() => setConfirming(false)} onStarted={onRestoreStarted} />}
       {open && (
         <div className="px-4 pb-3 pl-17">
           {entry.packages.map((p, i) => <PackageLine key={`${p.name}-${i}`} pkg={p} />)}
@@ -122,7 +163,7 @@ export default function HistoryModal({ siteId, onClose }) {
           {!error && entries && groupByDay(entries).map(g => (
             <div key={g.day}>
               <div className="px-4 py-1.5 text-[11px] uppercase tracking-wide text-muted bg-base-800/60 border-b border-border sticky top-0">{g.day}</div>
-              {g.entries.map(e => <EntryRow key={e.id} entry={e} showSite={!siteId} />)}
+              {g.entries.map(e => <EntryRow key={e.id} entry={e} showSite={!siteId} onRestoreStarted={onClose} />)}
             </div>
           ))}
         </div>
