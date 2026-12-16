@@ -1,0 +1,74 @@
+// A scripted Proxmox host that speaks SSH. Change `state` to change what it
+// answers; every command it receives is kept in `commands`.
+import ssh2 from 'ssh2'
+
+const { Server, utils } = ssh2
+const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 amd64`)].join('\n') + '\n'
+
+export async function fakeProxmox() {
+  const commands = []
+  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null })
+  const state = fresh()
+
+  async function reply(cmd) {
+    const { fail } = state
+    if (/apt-get install --only-upgrade|apt-get dist-upgrade/.test(cmd)) return state.upgrade
+
+    if (/^(sudo )?pct list/.test(cmd)) {
+      if (fail.pct) return { code: 1 }
+      if (!state.cts.length) return {}
+      return { out: ['VMID Status Lock Name', ...state.cts.map(id => `${id} running ct${id}`)].join('\n') + '\n' }
+    }
+    if (/^(sudo )?qm list/.test(cmd)) {
+      if (fail.qm) return { code: 1 }
+      if (fail.sudo && cmd.startsWith('sudo ')) return { code: 127 }
+      if (!state.vms.length) return {}
+      return { out: ['VMID NAME STATUS', ...state.vms.map(id => `${id} vm${id} running`)].join('\n') + '\n' }
+    }
+    if (/qm config/.test(cmd)) return { out: 'ostype: l26\n' }
+    if (/get-osinfo/.test(cmd)) return { out: '{"id":"debian"}' }
+    if (/qm guest exec/.test(cmd)) {
+      return { out: JSON.stringify({ exitcode: fail.vmApt ? 100 : 0, exited: 1, 'out-data': packageList(state.vmPackages) }) }
+    }
+
+    const ct = Number(cmd.match(/pct exec (\d+)/)?.[1])
+    if (ct) {
+      if (fail.ct === ct) return null
+      if (/command -v apk/.test(cmd)) return { out: `${state.pm || 'apt'}\n` }
+      if (/apt list --upgradable/.test(cmd)) return fail.ctApt === ct ? { code: 100 } : { out: packageList(state.ctPackages) }
+      return {}
+    }
+    if (/^apt list --upgradable/.test(cmd)) {
+      if (state.onNodeList) {
+        const hook = state.onNodeList
+        state.onNodeList = null
+        await hook()
+      }
+      return fail.nodeApt ? { code: 100 } : { out: packageList(state.nodePackages) }
+    }
+    return {}
+  }
+
+  const server = new Server({ hostKeys: [utils.generateKeyPairSync('ed25519').private] }, client => {
+    client.on('error', () => {})
+    client.on('authentication', ctx => ctx.accept())
+    client.on('ready', () => client.on('session', accept => accept().on('exec', async (acceptExec, reject, info) => {
+      commands.push(info.command)
+      const answer = await reply(info.command)
+      if (!answer) return reject()
+      const stream = acceptExec()
+      if (answer.out) stream.write(answer.out)
+      stream.exit(answer.code || 0)
+      stream.end()
+    })))
+  })
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+
+  return {
+    port: server.address().port,
+    commands,
+    state,
+    reset() { Object.assign(state, fresh(), { pm: undefined }); commands.length = 0 },
+    close: () => new Promise(r => server.close(r)),
+  }
+}

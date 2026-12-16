@@ -228,6 +228,16 @@ sed -i "s|image: .*proxmox-hive:.*|image: ghcr.io/macokay/proxmox-hive:latest|" 
 
 ---
 
+## Tests
+
+```bash
+cd server
+npm ci
+npm test
+```
+
+The tests start the real server against a scripted SSH host and local notification receivers. They need no Proxmox host and never touch `/data`.
+
 ## Known Limitations
 
 - LXC containers must be **running** to have their packages checked or updated.
