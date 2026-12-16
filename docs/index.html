@@ -946,7 +946,7 @@ systemctl reload sshd</code><button class="copy-btn" data-copy="#code-c2">Copy</
     <div class="faq">
       <details open>
         <summary>Is this safe to point at my production Proxmox?</summary>
-        <p>Option A (dedicated user + SSH key) is the safest setup. Be aware that the <span class="mono">pvehive</span> user has passwordless sudo: Hive needs <span class="mono">qm</span>, <span class="mono">pct</span> and <span class="mono">apt-get</span>, and each of those can run commands as root. Treat the key like a root key and keep Hive on a trusted network.</p>
+        <p>Option A (dedicated user + SSH key) is the safest setup. Be aware that the <span class="mono">pvehive</span> user has passwordless sudo: Hive needs <span class="mono">qm</span>, <span class="mono">pct</span> and <span class="mono">apt-get</span>, and each of those can run commands as root. Treat the key like a root key, keep Hive on a trusted network, and turn on the optional login under Settings → Authentication.</p>
       </details>
       <details>
         <summary>Does it actually apply updates or just show them?</summary>

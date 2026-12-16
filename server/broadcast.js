@@ -1,4 +1,18 @@
+import { authEnabled, isValidSession } from './services/auth.js'
+
 export const wsClients = new Set()
+
+// A socket belongs to the session that opened it (`ws.sessionToken`). Once that
+// session is gone, or a login has been switched on since the socket opened, it
+// must stop receiving the live terminal and status. The dashboard reconnects on
+// its own, with a cookie if it has one.
+export function dropUnauthorizedSockets() {
+  if (!authEnabled()) return
+  for (const ws of wsClients) {
+    if (isValidSession(ws.sessionToken)) continue
+    try { ws.close(4401, 'Session ended') } catch { /* already closed */ }
+  }
+}
 
 // Every update the UI can render opens with an `*_start` event and closes with
 // the matching `*_done`. Recording both here — the single point every event
