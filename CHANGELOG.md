@@ -4,8 +4,6 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
-## [1.0.39] - 2026-12-16
-
 ## [1.0.38] - 2026-12-16
 
 ### Fixed
