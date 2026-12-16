@@ -11,6 +11,50 @@ export function toVmid(value) {
   return id
 }
 
+// A list of VMIDs from a request or from the stored config. Strict: the request
+// is refused when any entry is not a whole number.
+export function toVmidList(value) {
+  if (value == null) return []
+  if (!Array.isArray(value)) throw new Error('Expected a list of VMIDs')
+  return value.map(toVmid)
+}
+
+// The same list read from the stored config. Lenient: an entry that is not a
+// whole number is skipped, so a bad value saved earlier never reaches a command.
+export function validVmids(value) {
+  if (!Array.isArray(value)) return []
+  return value.flatMap(v => { try { return [toVmid(v)] } catch { return [] } })
+}
+
+// A package name goes onto an apt-get command line as root. It must start with a
+// letter or digit, so it can never be read as an option (--allow-…), and must not
+// end with '-', which apt reads as "remove this package".
+const PACKAGE_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9+._:~-]{0,198}[A-Za-z0-9+._:~])?$/
+
+export function isPackageName(name) {
+  return typeof name === 'string' && PACKAGE_NAME.test(name)
+}
+
+// Strict, for a request: any name that fails refuses the request. null stays null.
+export function toPackageNames(value) {
+  if (value == null) return null
+  if (!Array.isArray(value)) throw new Error('Expected a list of package names')
+  for (const name of value) {
+    if (!isPackageName(name)) throw new Error(`Invalid package name: ${String(name).slice(0, 40)}`)
+  }
+  return value
+}
+
+// Lenient, where the command is built: a name that fails is left out.
+export function validPackageNames(value) {
+  const names = []
+  if (!Array.isArray(value)) return names
+  for (const name of value) {
+    if (typeof name === 'string' && PACKAGE_NAME.test(name)) names.push(name)
+  }
+  return names
+}
+
 export function getConfig() {
   if (!fs.existsSync(CONFIG_PATH)) return null
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'))

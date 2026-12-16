@@ -223,6 +223,7 @@ sed -i "s|image: .*proxmox-hive:.*|image: ghcr.io/macokay/proxmox-hive:latest|" 
 - One Proxmox node per site.
 - LXC containers running an unrecognised OS show an "Unsupported OS" badge and are skipped during updates.
 - Windows VMs are shown as "Not supported". VM checks use apt.
+- Hive has no login of its own. Run it on a trusted network or behind a reverse proxy that handles authentication. Anyone who can reach port 3000 can use the dashboard.
 
 ---
 

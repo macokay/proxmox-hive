@@ -4,6 +4,13 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.34] - 2026-12-16
+
+### Security
+- Webhook URLs must use http or https. A notification channel with another scheme, such as `file:` or `ftp:`, is refused when you test it and skipped when a notification is sent
+- The update request refuses a package name that could be read as an `apt-get` option, such as `--allow-unauthenticated`, or as a removal (`name-`). Before, names were only stripped of shell characters, so a crafted request could pass options to `apt-get` on the Proxmox host. Hive has no login, so this was open to anyone who could reach port 3000. The commands that install packages leave such a name out too
+- Saving a site rejects a monitored container or VM ID that is not a whole number, and checks skip such an entry if one was saved earlier. The checks already refused to run a command for an unknown ID, so this closes no known hole. It makes the settings consistent with the update request, which has refused bad IDs since 1.0.33
+
 ## [1.0.33] - 2026-12-15
 
 ### Security
