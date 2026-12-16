@@ -427,45 +427,8 @@ router.post('/sites/:id/update', async (req, res) => {
 
   res.json({ ok: true })
 
-  runTargetUpdate(req.params.id, target, vmid, targetLabel, appUpdates, packages || null).then(success => {
-    if (success) {
-      const s = getSite(req.params.id)
-      if (s?.lastCheck) {
-        const updatedSet = packages?.length ? new Set(packages) : null
-        if (target === 'node') {
-          if (updatedSet) {
-            s.lastCheck.node.packages = (s.lastCheck.node.packages || []).filter(p => !updatedSet.has(p.name))
-            s.lastCheck.node.updates = s.lastCheck.node.packages.length
-          } else {
-            s.lastCheck.node = { updates: 0, packages: [] }
-          }
-        } else if (target === 'lxc') {
-          const e = s.lastCheck.lxc?.find(l => l.vmid === vmid)
-          if (e) {
-            if (updatedSet) {
-              e.packages = (e.packages || []).filter(p => !updatedSet.has(p.name))
-              e.appUpdates = (e.appUpdates || []).filter(p => !updatedSet.has(p.name))
-            } else {
-              e.packages = []; e.appUpdates = []
-            }
-            e.updates = (e.packages?.length || 0) + (e.appUpdates?.length || 0)
-          }
-        } else if (target === 'vm') {
-          const e = s.lastCheck.vms?.find(v => v.vmid === vmid)
-          if (e) {
-            if (updatedSet) {
-              e.packages = (e.packages || []).filter(p => !updatedSet.has(p.name))
-            } else {
-              e.packages = []
-            }
-            e.updates = e.packages?.length || 0
-          }
-        }
-        saveSite(s)
-        broadcast({ type: 'status_update', siteId: s.id, lastCheck: s.lastCheck })
-      }
-    }
-  })
+  runTargetUpdate(req.params.id, target, vmid, targetLabel, appUpdates, packages || null)
+    .catch(e => console.error('Update error:', e.message))
 })
 
 router.post('/sites/:id/fix-sudo', async (req, res) => {
