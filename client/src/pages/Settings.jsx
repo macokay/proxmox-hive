@@ -8,6 +8,8 @@ export const CHANNEL_TYPES = [
   { value: 'discord', label: 'Discord',         placeholder: 'https://discord.com/api/webhooks/...' },
   { value: 'slack',   label: 'Slack',           placeholder: 'https://hooks.slack.com/services/...' },
   { value: 'teams',   label: 'Microsoft Teams', placeholder: 'https://org.webhook.office.com/...' },
+  { value: 'gotify',  label: 'Gotify',          placeholder: 'https://gotify.example.com/message?token=...' },
+  { value: 'ntfy',    label: 'ntfy',            placeholder: 'https://ntfy.sh/your-topic' },
   { value: 'webhook', label: 'Generic Webhook', placeholder: 'https://your-server.com/webhook' },
 ]
 
@@ -537,7 +539,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
     try {
       const r = await fetch(`/api/sites/${site.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config) })
       const d = await r.json()
-      if (d.ok) { showSaved(); onSaved(d.site) }
+      if (d.ok) { showSaved(); setConfig(d.site); onSaved(d.site) }
       else setSaveError(true)
     } catch { setSaveError(true) }
     setSaving(false)
@@ -617,6 +619,14 @@ function SiteSettings({ site, onSaved, onDeleted }) {
           error={lxcError}
           type="lxc"
         />
+        <div className="mt-4 pt-4 border-t border-border">
+          <Toggle
+            value={!!config.autoMonitorLXC}
+            onChange={v => update('autoMonitorLXC', v)}
+            label="Monitor new containers automatically"
+            description="Containers created after you turn this on are added at the next check. Untick one to leave it out."
+          />
+        </div>
       </Section>
 
       {/* VMs */}
@@ -675,7 +685,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       </Section>
 
       {/* Notifications */}
-      <Section title="Notification Channels" description="Discord, Slack, Teams, or any webhook. Configure which alerts each channel receives.">
+      <Section title="Notification Channels" description="Discord, Slack, Teams, Gotify, ntfy, or any webhook. Configure which alerts each channel receives.">
         <NotificationChannels channels={config.notifications?.channels || []} onChange={channels => update('notifications.channels', channels)} />
       </Section>
 

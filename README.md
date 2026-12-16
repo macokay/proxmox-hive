@@ -38,7 +38,7 @@
 - **Scheduled checks** — automatic checks at 08:00 and 20:00 (configurable per site, with timezone support)
 - **Live terminal** — real-time log output during updates via WebSocket
 - **Update history** — the History button lists every update from the last 7, 14 or 30 days, grouped by day, with the target, the result and whether it ran by hand or from an auto-update group
-- **Notifications** — Discord, Slack, Microsoft Teams, and generic webhooks
+- **Notifications** — Discord, Slack, Microsoft Teams, Gotify, ntfy, and generic webhooks
 - **Self-update** — update banner in the dashboard with one-click update; supports stable and beta channels
 - **Setup wizard** — guided first-time configuration
 - **Optional login** — a username and password for the dashboard, the API and the live terminal, switched on in Settings

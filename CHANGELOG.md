@@ -4,6 +4,15 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Monitor new containers automatically**, a switch per site under Settings → Monitored LXC Containers. A container created after you turn it on is added at the next check. Containers that already exist are left as they are, and one you untick stays unticked. It is off by default. New containers are only checked: auto-update groups still update just the targets you put in them
+- Notification channels for **Gotify** and **ntfy**, with a title and a readable message. A failed update is sent with a higher priority. For a protected ntfy topic, put an access token in the URL: `https://:tk_yourtoken@ntfy.example.com/your-topic`
+
+### Fixed
+- Notifications about found updates now count VMs. Before, they left VM updates out, so a site where only VMs had updates reported "0 updates available"
+- Settings saved while a check was running are no longer overwritten when the check finishes, and a site deleted during a check no longer comes back
+- Opening Settings now loads the sites again, so it shows changes made since the dashboard was opened
+
 ## [1.0.36] - 2026-12-16
 
 ### Added

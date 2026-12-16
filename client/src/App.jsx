@@ -219,7 +219,7 @@ function Hive({ auth, onAuthChanged, onLogout }) {
         sites={sites}
         activeSiteId={activeSiteId || sites[0]?.id}
         onSiteChange={setActiveSiteId}
-        onSettings={() => { setOpenAddSite(false); setPage('settings') }}
+        onSettings={async () => { await loadSites().catch(() => {}); setOpenAddSite(false); setPage('settings') }}
         onAddSite={() => { setOpenAddSite(true); setPage('settings') }}
         auth={auth}
         onLogout={onLogout}
