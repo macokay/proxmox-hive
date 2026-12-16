@@ -828,7 +828,7 @@ function closeTerminal(key) {
       <footer className="border-t border-border px-5 py-3 text-center">
         <span className="text-xs text-muted">
           {(() => {
-            const isRelease = appVersion && /^\d+\.\d+\.\d+$/.test(appVersion)
+            const isRelease = appVersion && /^\d+(\.\d+){2,3}$/.test(appVersion)
             const href = isRelease
               ? `https://github.com/macokay/proxmox-hive/releases/tag/v${appVersion}`
               : 'https://github.com/macokay/proxmox-hive'
