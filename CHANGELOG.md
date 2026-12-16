@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Snapshots before updates, and restore.** Tick containers or VMs under Settings → Snapshots Before Updates, and Hive takes a Proxmox snapshot before it updates them. **History** then has a **Restore** button on that update, which rolls the guest back after you confirm. If the snapshot cannot be taken, the update is not started. Hive removes its own snapshots after the number of days you choose (7 by default) and never touches other snapshots. Guests with a folder or device mounted from the host cannot be snapshotted by Proxmox, and the Proxmox node itself is not covered
+
 ## [1.0.38] - 2026-12-16
 
 ### Fixed

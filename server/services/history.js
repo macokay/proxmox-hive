@@ -41,6 +41,16 @@ export function startEntry({ siteId, siteName, target, vmid = null, label, trigg
   return entry.id
 }
 
+export function updateEntry(id, patch) {
+  const data = readHistory()
+  const entry = data.entries.find(e => e.id === id)
+  if (!entry) return
+  Object.assign(entry, patch)
+  writeHistory(data)
+}
+
+export const getEntry = id => readHistory().entries.find(e => e.id === id) || null
+
 export function finishEntry(id, { status, packages = [] }) {
   const data = readHistory()
   const entry = data.entries.find(e => e.id === id)

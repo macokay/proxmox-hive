@@ -6,9 +6,10 @@ import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
 } from '../services/config.js'
-import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, getPctList, parseLXCList, parseQMList } from '../services/scheduler.js'
+import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
-import { getHistory } from '../services/history.js'
+import { getHistory, getEntry } from '../services/history.js'
+import { isKeepDays, MAX_KEEP_DAYS, hasSnapshot, listSnapshots } from '../services/snapshots.js'
 import { broadcast } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, checkDockerSocket } from '../services/selfUpdate.js'
 
@@ -85,7 +86,13 @@ router.get('/history', (req, res) => {
     return res.status(400).json({ error: 'days must be an integer from 1 to 30' })
   }
   const siteId = typeof req.query.siteId === 'string' && req.query.siteId ? req.query.siteId : null
-  res.json({ entries: getHistory({ days, siteId }) })
+  // An entry can be rolled back while Hive still has the snapshot it took
+  const kept = new Set(listSnapshots().map(s => `${s.siteId}:${s.vmid}:${s.name}`))
+  const entries = getHistory({ days, siteId }).map(e => ({
+    ...e,
+    restorable: !!e.snapshot && e.status !== 'running' && kept.has(`${e.siteId}:${e.vmid}:${e.snapshot}`),
+  }))
+  res.json({ entries })
 })
 
 // ─── Config status ────────────────────────────────────────────────────────────
@@ -115,7 +122,11 @@ router.patch('/sites/:id', async (req, res) => {
     try {
       if (incoming.monitoredLXC !== undefined) incoming.monitoredLXC = toVmidList(incoming.monitoredLXC)
       if (incoming.monitoredVMs !== undefined) incoming.monitoredVMs = toVmidList(incoming.monitoredVMs)
+      if (incoming.snapshotTargets !== undefined) incoming.snapshotTargets = toVmidList(incoming.snapshotTargets)
     } catch (e) { return res.status(400).json({ error: e.message }) }
+    if (incoming.snapshotKeepDays !== undefined && !isKeepDays(incoming.snapshotKeepDays)) {
+      return res.status(400).json({ error: `Snapshots are kept for 1 to ${MAX_KEEP_DAYS} days` })
+    }
     // Preserve sensitive fields if placeholder sent
     if (incoming.ssh?.privateKey === '[set]' || incoming.ssh?.privateKey === '') incoming.ssh.privateKey = existing.ssh?.privateKey
     if (incoming.ssh?.password === '[set]' || incoming.ssh?.password === '') incoming.ssh.password = existing.ssh?.password
@@ -432,6 +443,7 @@ router.post('/sites/:id/update', async (req, res) => {
   } catch (e) { return res.status(400).json({ error: e.message }) }
   const site = getSite(req.params.id)
   if (!site) return res.status(404).json({ error: 'Site not found' })
+  if (isBusy(site.id, target, vmid)) return res.status(409).json({ error: 'Another job is running on it' })
 
   let targetLabel = target === 'node' ? 'Proxmox Node' : `${target.toUpperCase()}-${vmid}`
   let appUpdates = []
@@ -449,6 +461,42 @@ router.post('/sites/:id/update', async (req, res) => {
 
   runTargetUpdate(req.params.id, target, vmid, targetLabel, appUpdates, packages || null)
     .catch(e => console.error('Update error:', e.message))
+})
+
+// ─── Snapshots ────────────────────────────────────────────────────────────────
+
+// guests=lxc:101,vm:112 → { support: { 101: true, 112: false } }
+router.get('/sites/:id/snapshot-support', async (req, res) => {
+  const site = getSite(req.params.id)
+  if (!site) return res.status(404).json({ error: 'Site not found' })
+  let guests
+  try {
+    guests = String(req.query.guests || '').split(',').filter(Boolean).map(part => {
+      const [kind, id] = part.split(':')
+      if (kind !== 'lxc' && kind !== 'vm') throw new Error('Invalid guest')
+      return { kind, vmid: toVmid(id) }
+    })
+  } catch (e) { return res.status(400).json({ error: e.message }) }
+  try {
+    res.json({ support: await snapshotSupport(site, guests) })
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
+
+router.post('/sites/:id/restore', (req, res) => {
+  const site = getSite(req.params.id)
+  if (!site) return res.status(404).json({ error: 'Site not found' })
+  // Only a snapshot Hive took for this very history entry can be restored
+  const entry = typeof req.body?.historyId === 'string' ? getEntry(req.body.historyId) : null
+  if (!entry || entry.siteId !== site.id || !['lxc', 'vm'].includes(entry.target) || !entry.snapshot
+    || !hasSnapshot(site.id, entry.vmid, entry.snapshot)) {
+    return res.status(404).json({ error: 'There is no snapshot for this update' })
+  }
+  if (isBusy(site.id, entry.target, entry.vmid)) return res.status(409).json({ error: 'Another job is running on it' })
+
+  res.json({ ok: true })
+  runRestore(site.id, entry).catch(e => console.error('Restore error:', e.message))
 })
 
 router.post('/sites/:id/fix-sudo', async (req, res) => {

@@ -311,6 +311,63 @@ function ContainerList({ items, selectedSet, onToggle, onRetry, loading, error, 
   )
 }
 
+function SnapshotSettings({ siteId, guests, selected, onChange, keepDays, onKeepDays }) {
+  const [support, setSupport] = useState({})
+  const [error, setError] = useState(null)
+  const query = guests.map(g => `${g.kind}:${g.vmid}`).join(',')
+
+  useEffect(() => {
+    if (!query) return
+    let current = true
+    setError(null)
+    fetch(`/api/sites/${siteId}/snapshot-support?guests=${query}`)
+      .then(async r => {
+        const d = await r.json()
+        if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`)
+        if (current) setSupport(d.support || {})
+      })
+      .catch(e => { if (current) setError(e.message) })
+    return () => { current = false }
+  }, [siteId, query])
+
+  if (!guests.length) return <p className="text-muted text-sm text-center py-3">Tick containers or VMs above first.</p>
+
+  const toggle = vmid => onChange(selected.includes(vmid) ? selected.filter(v => v !== vmid) : [...selected, vmid])
+
+  return (
+    <div className="space-y-2">
+      {error && <p className="text-xs text-danger/80">Could not ask Proxmox which guests support snapshots: {error}</p>}
+      {guests.map(g => {
+        const on = selected.includes(g.vmid)
+        const supported = support[g.vmid]
+        return (
+          <button key={g.vmid} onClick={() => toggle(g.vmid)} disabled={supported === false && !on}
+            className={`w-full flex items-center gap-3 p-3 rounded-lg border text-left transition-all disabled:opacity-60 disabled:cursor-default ${on ? 'bg-accent/10 border-accent/40 text-white' : 'bg-base-800 border-border text-muted enabled:hover:border-base-500 enabled:hover:text-white'}`}>
+            <div className={`w-4 h-4 rounded border flex items-center justify-center text-xs shrink-0 ${on ? 'bg-accent border-accent text-white' : 'border-base-500'}`}>{on && '✓'}</div>
+            <img src={g.kind === 'vm' ? '/vm.svg' : '/lxc.svg'} className="w-5 h-5 rounded shrink-0" alt="" />
+            <span className="flex-1 min-w-0">
+              <span className="block font-medium text-sm">{g.name}</span>
+              {supported === false && (
+                <span className={`block text-xs mt-0.5 ${on ? 'text-danger' : 'text-muted'}`}>
+                  Not possible: a folder or device from the host is mounted, or its storage has no snapshots.{on && ' Updates will not start until you untick it.'}
+                </span>
+              )}
+            </span>
+            <span className="text-xs text-muted shrink-0">{g.kind === 'vm' ? 'VM' : 'CT'} {g.vmid}</span>
+          </button>
+        )
+      })}
+      <label className="flex items-center justify-between gap-3 pt-2 text-sm text-white">
+        Keep snapshots for
+        <select value={keepDays} onChange={e => onKeepDays(Number(e.target.value))}
+          className="bg-base-700 border border-border rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-accent/60">
+          {[...new Set([1, 3, 7, 14, 30, keepDays])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d} day{d !== 1 ? 's' : ''}</option>)}
+        </select>
+      </label>
+    </div>
+  )
+}
+
 function CopyLine({ children }) {
   const [copied, setCopied] = useState(false)
   return (
@@ -653,6 +710,21 @@ function SiteSettings({ site, onSaved, onDeleted }) {
             VMs need <span className="font-mono text-white/70">qemu-guest-agent</span> installed and VM Options → QEMU Guest Agent enabled.
           </p>
         )}
+      </Section>
+
+      {/* Snapshots */}
+      <Section title="Snapshots Before Updates" description="Hive takes a Proxmox snapshot of the ticked guests before updating them, so an update can be rolled back from History. A snapshot takes up disk space, which grows until it is removed.">
+        <SnapshotSettings
+          siteId={site.id}
+          guests={[
+            ...(config.monitoredLXC || []).map(vmid => ({ kind: 'lxc', vmid, name: lxcList.find(l => l.vmid === vmid)?.name || `CT ${vmid}` })),
+            ...(config.monitoredVMs || []).map(vmid => ({ kind: 'vm', vmid, name: vmList.find(v => v.vmid === vmid)?.name || `VM ${vmid}` })),
+          ]}
+          selected={config.snapshotTargets || []}
+          onChange={targets => update('snapshotTargets', targets)}
+          keepDays={config.snapshotKeepDays || 7}
+          onKeepDays={days => update('snapshotKeepDays', days)}
+        />
       </Section>
 
       {/* Check schedule */}
