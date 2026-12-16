@@ -168,13 +168,11 @@ export async function notify(site, type, data) {
 
 export async function testChannel(channel) {
   const hello = { title: 'Proxmox Hive connected', message: `Channel ${channel.name} is working.` }
-  if (channel.type === 'ntfy') {
-    const { url, payload } = ntfyRequest(channel.url, hello)
-    await axios.post(url, payload, { timeout: 5000 })
-    return
-  }
+  let url = channel.url
   let testPayload
-  if (channel.type === 'discord') {
+  if (channel.type === 'ntfy') {
+    ({ url, payload: testPayload } = ntfyRequest(channel.url, hello))
+  } else if (channel.type === 'discord') {
     testPayload = { embeds: [{ title: '✅ Proxmox Hive connected', description: `Channel **${channel.name}** is working.`, color: 0x10b981, timestamp: new Date().toISOString() }] }
   } else if (channel.type === 'slack') {
     testPayload = { text: `✅ Proxmox Hive — channel *${channel.name}* is connected.` }
@@ -185,5 +183,5 @@ export async function testChannel(channel) {
   } else {
     testPayload = { test: true, channel: channel.name, timestamp: new Date().toISOString() }
   }
-  await axios.post(webhookUrl(channel.url), testPayload, { timeout: 5000 })
+  await axios.post(webhookUrl(url), testPayload, { timeout: 5000 })
 }
