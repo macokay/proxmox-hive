@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- With beta updates on, Hive could update itself over and over and end up stopped. It compared the running build with the newest commit on `dev`, even when no image had been built for that commit. It now reads the version from the `dev` image itself, and only one update of Hive runs at a time
+
 ## [1.0.39] - 2026-12-16
 
 ### Added
