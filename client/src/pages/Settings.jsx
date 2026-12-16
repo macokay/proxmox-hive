@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import Setup from './Setup.jsx'
 import { SSHHowButton } from '../components/SSHHowModal.jsx'
 import { useWebSocket } from '../hooks/useWebSocket.js'
+import AuthSettings from '../components/AuthSettings.jsx'
 
 export const CHANNEL_TYPES = [
   { value: 'discord', label: 'Discord',         placeholder: 'https://discord.com/api/webhooks/...' },
@@ -811,7 +812,7 @@ function ForceUpdateButton({ beta }) {
   )
 }
 
-export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, onReset, openAddSite }) {
+export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, onReset, openAddSite, onAuthChanged }) {
   const [selectedSiteId, setSelectedSiteId] = useState(activeSiteId || sites[0]?.id)
   const [showAddSite, setShowAddSite] = useState(openAddSite || false)
   const [appSettings, setAppSettings] = useState({ betaUpdates: false })
@@ -864,6 +865,10 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
             description="Always take the newest build, whether that is a stable release or the dev branch. Dev builds carry changes that have not been released yet and may be less stable."
           />
           <ForceUpdateButton beta={appSettings.betaUpdates || false} />
+        </Section>
+
+        <Section title="Authentication" description="Ask for a username and password before the dashboard, the API and the live terminal can be used.">
+          <AuthSettings onChanged={onAuthChanged} />
         </Section>
 
         {selectedSite && (

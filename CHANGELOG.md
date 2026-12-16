@@ -4,6 +4,13 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- Optional login with a username and a password (Settings → Authentication), like the forms login in Sonarr and Radarr. When it is on, the dashboard, the API and the live terminal need a signed-in session, and the header has a **Log out** button. It is off until you set it up, so existing installs are unchanged. The password is stored as a salted scrypt hash in `/data/auth.json`. You stay signed in for 14 days, also through a restart. Five wrong passwords lock an address out for 15 minutes. `HIVE_DISABLE_AUTH=1` switches the login off at startup, for a forgotten password. `/api/version` stays open for the container healthcheck
+
+### Fixed
+- The live connection from the dashboard no longer keeps trying to reconnect after the page that opened it is gone. This was harmless before, but with the login on it would have kept knocking on a connection that refuses it
+- The README and the security policy named `/data/config.json` as the place where sites and SSH credentials are stored. It is `/data/sites.json`
+
 ## [1.0.35] - 2026-12-16
 
 ### Fixed

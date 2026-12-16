@@ -615,7 +615,7 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
 
 // ─── Main Dashboard ────────────────────────────────────────────────────────────
 
-export default function Dashboard({ sites, activeSiteId, onSiteChange, onSettings, onAddSite }) {
+export default function Dashboard({ sites, activeSiteId, onSiteChange, onSettings, onAddSite, auth, onLogout }) {
   const [appVersion, setAppVersion] = useState(null)
   const [lastChecks, setLastChecks] = useState({}) // siteId → lastCheck data
   const [checking, setChecking] = useState({})     // siteId → bool
@@ -798,6 +798,7 @@ function closeTerminal(key) {
           )}
           <button className="btn-ghost text-xs" onClick={() => setShowHistory(true)}>History</button>
           <button className="btn-ghost text-xs" onClick={onSettings}>⚙ Settings</button>
+          {auth?.enabled && <button className="btn-ghost text-xs" onClick={onLogout}>Log out</button>}
         </div>
       </header>
 
