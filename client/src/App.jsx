@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import Setup from './pages/Setup.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Settings from './pages/Settings.jsx'
+import Login from './pages/Login.jsx'
 import { useWebSocket } from './hooks/useWebSocket.js'
 
 function UpdateBanner({ info, onDismiss }) {
@@ -125,7 +126,7 @@ function DockerSocketBanner() {
   )
 }
 
-export default function App() {
+function Hive({ auth, onAuthChanged, onLogout }) {
   const [configured, setConfigured] = useState(null)
   const [sites, setSites] = useState([])
   const [activeSiteId, setActiveSiteId] = useState(null)
@@ -202,6 +203,7 @@ export default function App() {
           onSitesChanged={loadSites}
           onReset={() => { setConfigured(false); setSites([]); setActiveSiteId(null) }}
           openAddSite={openAddSite}
+          onAuthChanged={onAuthChanged}
         />
       </>
     )
@@ -219,7 +221,43 @@ export default function App() {
         onSiteChange={setActiveSiteId}
         onSettings={() => { setOpenAddSite(false); setPage('settings') }}
         onAddSite={() => { setOpenAddSite(true); setPage('settings') }}
+        auth={auth}
+        onLogout={onLogout}
       />
     </>
   )
+}
+
+// Decides what to show before the dashboard: the login when one is set and the
+// browser has no session, otherwise the dashboard itself.
+export default function App() {
+  const [auth, setAuth] = useState(null) // null while loading, then { enabled, authenticated, username, forcedOff }
+
+  const loadAuth = useCallback(() => {
+    return fetch('/api/auth/status').then(r => r.json()).then(setAuth)
+      .catch(() => setAuth({ enabled: false, authenticated: true }))
+  }, [])
+
+  useEffect(() => { loadAuth() }, [loadAuth])
+
+  useEffect(() => {
+    const onUnauthorized = () => setAuth(a => ({ ...a, enabled: true, authenticated: false }))
+    window.addEventListener('hive:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('hive:unauthorized', onUnauthorized)
+  }, [])
+
+  async function logout() {
+    await fetch('/api/auth/logout', { method: 'POST' })
+    loadAuth()
+  }
+
+  if (auth === null) return (
+    <div className="h-full flex items-center justify-center">
+      <span className="pulse-dot w-2 h-2 rounded-full bg-accent block" />
+    </div>
+  )
+
+  if (!auth.authenticated) return <Login onLoggedIn={loadAuth} />
+
+  return <Hive auth={auth} onAuthChanged={loadAuth} onLogout={logout} />
 }

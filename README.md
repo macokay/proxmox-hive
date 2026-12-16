@@ -41,6 +41,7 @@
 - **Notifications** — Discord, Slack, Microsoft Teams, and generic webhooks
 - **Self-update** — update banner in the dashboard with one-click update; supports stable and beta channels
 - **Setup wizard** — guided first-time configuration
+- **Optional login** — a username and password for the dashboard, the API and the live terminal, switched on in Settings
 
 ---
 
@@ -186,9 +187,20 @@ The agent starts automatically on boot.
 
 ---
 
+### Login (optional)
+
+Hive has no login until you ask for one. Open **Settings → Authentication**, choose a username and a password (at least 8 characters) and press **Enable login**. From then on the dashboard, the API and the live terminal need a signed-in session, and a **Log out** button appears in the header.
+
+- You stay signed in for 14 days, also through a restart or a self-update.
+- Five wrong passwords from one address lock that address out for 15 minutes. Behind a reverse proxy every visitor shares the proxy's address, so the lockout is shared too.
+- The login page works over plain http. Behind an https reverse proxy that sends `X-Forwarded-Proto: https`, the session cookie is marked `Secure`.
+- `/api/version` stays open, because the container healthcheck uses it.
+- **Forgot the password?** Add `HIVE_DISABLE_AUTH=1` under `environment:` in `docker-compose.yml`, run `docker compose up -d`, and open Settings → Authentication to set a new password. Then remove the line again. While it is set, the login is off and the stored credentials stay as they were.
+- The password is stored as a salted scrypt hash in `/data/auth.json`. Changing it signs every other session out.
+
 ### Data
 
-Configuration is stored in a Docker volume (`proxmox-hive-data`) at `/data/config.json` inside the container.
+Sites, SSH credentials and settings are stored in a Docker volume (`proxmox-hive-data`) at `/data/sites.json` inside the container. The login is kept next to it in `/data/auth.json`.
 
 ---
 
@@ -223,7 +235,7 @@ sed -i "s|image: .*proxmox-hive:.*|image: ghcr.io/macokay/proxmox-hive:latest|" 
 - One Proxmox node per site.
 - LXC containers running an unrecognised OS show an "Unsupported OS" badge and are skipped during updates.
 - Windows VMs are shown as "Not supported". VM checks use apt.
-- Hive has no login of its own. Run it on a trusted network or behind a reverse proxy that handles authentication. Anyone who can reach port 3000 can use the dashboard.
+- The login is off until you set it up (Settings → Authentication). Without it, run Hive on a trusted network or behind a reverse proxy that handles authentication: anyone who can reach port 3000 can use the dashboard.
 
 ---
 

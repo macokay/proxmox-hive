@@ -5,7 +5,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
 import apiRouter from './routes/api.js'
-import { wsClients, broadcast, sendToClient, getActiveJobs } from './broadcast.js'
+import authRouter from './routes/auth.js'
+import { authGate, authEnabled, authForcedOff, isValidSession, tokenFromCookieHeader } from './services/auth.js'
+import { wsClients, broadcast, sendToClient, getActiveJobs, dropUnauthorizedSockets } from './broadcast.js'
 import { initScheduler } from './services/scheduler.js'
 import { isConfigured, getAppSettings } from './services/config.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate } from './services/selfUpdate.js'
@@ -15,8 +17,29 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const app = express()
 const server = createServer(app)
-const wss = new WebSocketServer({ server, path: '/ws' })
+const wss = new WebSocketServer({ noServer: true })
 
+// An upgrade request never passes through Express, so the login is checked here.
+server.on('upgrade', (req, socket, head) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname
+  if (pathname !== '/ws') return socket.destroy()
+  const token = tokenFromCookieHeader(req.headers.cookie)
+  if (authEnabled() && !isValidSession(token)) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+    return socket.destroy()
+  }
+  wss.handleUpgrade(req, socket, head, ws => {
+    ws.sessionToken = token
+    wss.emit('connection', ws, req)
+  })
+})
+
+// A session that runs out while a tab stays open must end its socket too.
+setInterval(dropUnauthorizedSockets, 60 * 1000)
+
+// The gate comes first, so a request without a session is refused before its body is read.
+app.use('/api', authGate)
+app.use('/api/auth', express.json({ limit: '10kb' }), authRouter)
 app.use(express.json({ limit: '10mb' }))
 app.use('/api', apiRouter)
 
@@ -78,4 +101,7 @@ checkAndBroadcastUpdate()
 setInterval(checkAndBroadcastUpdate, 15 * 60 * 1000)
 
 const PORT = process.env.PORT || 3000
-server.listen(PORT, () => console.log(`Proxmox Hive running on http://localhost:${PORT}`))
+server.listen(PORT, () => {
+  console.log(`Proxmox Hive running on http://localhost:${PORT}`)
+  console.log(`Login: ${authEnabled() ? 'required' : authForcedOff() ? 'switched off by HIVE_DISABLE_AUTH' : 'not set up'}`)
+})
