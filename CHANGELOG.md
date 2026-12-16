@@ -4,6 +4,8 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.35] - 2026-12-16
+
 ### Fixed
 - After a partial update, a package that apt upgraded because a ticked package depends on it (`login` comes along with `passwd`) is now taken off the dashboard's list too. Before, it stayed listed as pending until the next check, although it was already installed. The list is now cleaned from what apt reports it upgraded, in one place, so an auto-update group clears it as well. Before, a group left the list unchanged until the next check
 
