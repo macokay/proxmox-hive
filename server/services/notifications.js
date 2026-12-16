@@ -81,6 +81,14 @@ const ALERT_KEY_MAP = {
   'check_complete_no_updates':  'onNoUpdates',
 }
 
+// A webhook is an http or https URL. Anything else (file:, ftp:, data:) is refused.
+function webhookUrl(value) {
+  let url
+  try { url = new URL(value) } catch { throw new Error('Webhook URL is not valid') }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Webhook URL must use http or https')
+  return url.href
+}
+
 export async function notify(site, type, data) {
   const channels = site?.notifications?.channels || []
   const enriched = { ...data, siteName: site?.name }
@@ -106,7 +114,7 @@ export async function notify(site, type, data) {
 
     try {
       const payload = buildPayload(channel.type, type, enriched)
-      await axios.post(channel.url, payload, { timeout: 5000 })
+      await axios.post(webhookUrl(channel.url), payload, { timeout: 5000 })
     } catch (e) {
       console.error(`Notification failed [${channel.name}]:`, e.message)
     }
@@ -128,5 +136,5 @@ export async function testChannel(channel) {
   } else {
     testPayload = { test: true, channel: channel.name, timestamp: new Date().toISOString() }
   }
-  await axios.post(channel.url, testPayload, { timeout: 5000 })
+  await axios.post(webhookUrl(channel.url), testPayload, { timeout: 5000 })
 }
