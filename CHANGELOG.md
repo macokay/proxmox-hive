@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- A new Hive container now shows a login banner in the Proxmox console with the app name, OS, hostname and IP address, like other community-script containers
+
 ## [1.0.39.1] - 2026-12-16
 
 ### Fixed
