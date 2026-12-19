@@ -1,5 +1,6 @@
 import { createSSHConnection, toVmid } from './ssh.js'
 import { communityReleaseTarget } from './communityReleaseParser.js'
+import { communityCatalogTarget, catalogVersion, fetchCommunityCatalog } from './communityReleaseCatalog.js'
 
 // ─── SSH helpers ──────────────────────────────────────────────────────────────
 
@@ -337,7 +338,27 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
     const script = await fetchCommunityScript(`${bootstrap.base}/ct/${bootstrap.scriptName}.sh`)
     if (!script) return unknown(`Could not read official ${bootstrap.scriptName}.sh from ${bootstrap.base}.`)
     const target = communityReleaseTarget(script, bootstrap.slug || bootstrap.scriptName)
-    if (target.error) return unknown(target.error)
+    if (target.error) {
+      const catalog = communityCatalogTarget(script)
+      if (!catalog) return unknown(target.error)
+      const markerRead = await execInLXC(sshConfig, vmid, `cat -- /root/.${catalog.marker} 2>/dev/null`)
+      const currentVersion = markerRead.code === 0 ? markerRead.stdout.trim() : null
+      if (!currentVersion) return unknown(`Application version marker /root/.${catalog.marker} is missing or empty.`)
+      let architecture = ''
+      if (catalog.needsArch) {
+        const arch = await execInLXC(sshConfig, vmid, 'dpkg --print-architecture')
+        architecture = arch.code === 0 ? arch.stdout.trim() : ''
+      }
+      const html = await fetchCommunityCatalog(catalog.url)
+      const release = catalogVersion(html, catalog, architecture)
+      if (release.error) return unknown(release.error)
+      const comparison = compareCommunityVersionsDetailed(release.version, currentVersion)
+      if (comparison.comparison == null) return unknown(comparison.reason)
+      const status = comparison.comparison > 0 ? 'pending' : 'current'
+      const identity = bootstrap.slug || catalog.marker
+      const item = { name: catalog.marker, currentVersion, newVersion: release.version, status, source: 'app-api', appType: 'community', slug: identity, updatePath: command.path }
+      return { slug: identity, updates: status === 'pending' ? [item] : [], statuses: [item] }
+    }
     const marker = target.marker
     const markerRead = await execInLXC(sshConfig, vmid, `cat -- /root/.${marker} 2>/dev/null`)
     const currentVersion = markerRead.code === 0 ? markerRead.stdout.trim() : null
