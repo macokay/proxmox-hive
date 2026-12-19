@@ -257,7 +257,7 @@ function compareCommunityVersionsDetailed(a, b, tagPrefix = '') {
   return { comparison: directions.includes(1) ? 1 : directions.includes(-1) ? -1 : 0 }
 }
 
-function compareCommunityVersions(a, b, tagPrefix = '') {
+export function compareCommunityVersions(a, b, tagPrefix = '') {
   return compareCommunityVersionsDetailed(a, b, tagPrefix).comparison
 }
 
@@ -371,8 +371,8 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
       return unknown(`Cannot compare marker "${currentVersion}" with target "${release.version}" in channel "${target.tagPrefix || 'latest'}": ${detail.reason}`)
     }
     const identity = bootstrap.slug || target.marker
-    const status = target.pinned ? (currentVersion === release.version ? 'current' : 'pending') : (comparison > 0 ? 'pending' : 'current')
-    const item = { name: target.marker, currentVersion, newVersion: release.version, status, source: 'app-api', appType: 'community', slug: identity, updatePath: command.path }
+    const status = target.pinned ? (comparison === 0 ? 'current' : 'pending') : (comparison > 0 ? 'pending' : 'current')
+    const item = { name: target.marker, currentVersion, newVersion: release.version, status, source: 'app-api', appType: 'community', slug: identity, updatePath: command.path, tagPrefix: target.tagPrefix }
     return { slug: identity, updates: status === 'pending' ? [item] : [], statuses: [item] }
   } catch (error) {
     return unknown(`Community Scripts check failed: ${error.message}`)

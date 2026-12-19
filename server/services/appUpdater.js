@@ -1,5 +1,5 @@
 import { createSSHConnection, toVmid } from './ssh.js'
-import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API, detectCommunityUpdate } from './appUpdates.js'
+import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API, detectCommunityUpdate, compareCommunityVersions } from './appUpdates.js'
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
@@ -47,6 +47,12 @@ export async function updateApp(vmid, appUpdate, onLog, site) {
   }
 }
 
+export function communityVersionConfirmed(statuses, pending) {
+  const installed = statuses.find(item => item.slug === pending.slug && item.status !== 'unknown')
+  return installed && compareCommunityVersions(installed.currentVersion, pending.newVersion, pending.tagPrefix || '') === 0
+    ? installed : null
+}
+
 async function updateCommunity(sshConfig, vmid, appUpdate, onLog) {
   if (appUpdate.status !== 'pending' || !appUpdate.newVersion || appUpdate.newVersion === 'unknown') {
     onLog('[app-updater] This Community Script version is unknown; refresh the check before updating.\n')
@@ -70,14 +76,21 @@ async function updateCommunity(sshConfig, vmid, appUpdate, onLog) {
     onLog(`[app-updater] update exited with code ${code}. Check the container before retrying.\n`)
     return false
   }
-  const marker = await execInLXC(sshConfig, vmid, `cat -- /root/.${pending.name} 2>/dev/null`)
-  const installed = marker.code === 0 ? marker.stdout.trim() : null
-  if (installed !== pending.newVersion) {
-    onLog(`[app-updater] Expected ${pending.newVersion}, version marker reports ${installed || 'unknown'}. Update not confirmed.\n`)
-    return false
+  // Use the same discovery logic as the check, including the helper's actual
+  // marker and catalog. Services may still be restarting after the updater exits.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(5000)
+    const result = await detectCommunityUpdate(sshConfig, vmid)
+    const installed = communityVersionConfirmed(result.statuses, pending)
+    if (installed) {
+      onLog(`[app-updater] Confirmed ${slug} version ${installed.currentVersion}.\n`)
+      return true
+    }
+    const detail = result.statuses.find(item => item.slug === pending.slug)
+    onLog(`[app-updater] Verification ${attempt + 1}/3: ${detail?.reason || detail?.currentVersion || 'version unavailable'}.\n`)
   }
-  onLog(`[app-updater] Version marker now reports ${installed}.\n`)
-  return true
+  onLog(`[app-updater] Updater exited successfully, but ${slug} ${pending.newVersion} could not be verified. Check the application before retrying.\n`)
+  return false
 }
 
 async function updateArrApp(sshConfig, vmid, appName, newVersion, onLog) {
