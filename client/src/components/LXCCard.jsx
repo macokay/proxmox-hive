@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ReleaseNotesDialog from './ReleaseNotesDialog.jsx'
 
 const APP_BADGES = {
   community: { label: 'helper', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
@@ -31,6 +32,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const hasUpdates = totalUpdates > 0
   const hasUnknown = unknownApps.length > 0
 
+  const [notesApp, setNotesApp] = useState(null)
   const [selectedPkgs, setSelectedPkgs] = useState(null)
   const [confirmFullUpgrade, setConfirmFullUpgrade] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -141,19 +143,24 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
           </div>}
 
           {appUpdates.slice(0, visibleAppCount).map((pkg, i) => (
-            <button key={`app-${i}`} onClick={() => togglePkg(pkg.name)}
-              className={`w-full flex items-center gap-2 text-xs py-1.5 px-2.5 rounded-md border text-left transition-all ${
-                effectiveSelected.has(pkg.name) ? 'bg-base-800 border-border' : 'bg-base-900 border-border/40 opacity-50'
-              }`}>
-              <div className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center text-[9px] transition-all ${
-                effectiveSelected.has(pkg.name) ? 'bg-accent border-accent text-white' : 'border-base-500'
-              }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
-              <span className="font-mono text-white/80 flex-1 text-left min-w-0" title={pkg.name}>{pkg.name}</span>
-              <AppBadge appType={pkg.appType} />
-              {pkg.status === 'pending' && <span className="text-warning shrink-0">pending</span>}
-              <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
-            </button>
+            <div key={`app-${i}`} className="flex items-center gap-1">
+              <button onClick={() => togglePkg(pkg.name)}
+                className={`flex-1 min-w-0 flex items-center gap-2 text-xs py-1.5 px-2.5 rounded-md border text-left transition-all ${
+                  effectiveSelected.has(pkg.name) ? 'bg-base-800 border-border' : 'bg-base-900 border-border/40 opacity-50'
+                }`}>
+                <div className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center text-[9px] transition-all ${
+                  effectiveSelected.has(pkg.name) ? 'bg-accent border-accent text-white' : 'border-base-500'
+                }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
+                <span className="font-mono text-white/80 flex-1 text-left min-w-0 truncate" title={pkg.name}>{pkg.name}</span>
+                <AppBadge appType={pkg.appType} />
+                <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
+              </button>
+              {pkg.releaseNotes && <button className="text-[10px] text-accent border border-border rounded px-1.5 py-1 shrink-0"
+                onClick={() => setNotesApp(pkg)} title="Release notes">Notes</button>}
+            </div>
           ))}
+
+          {notesApp && <ReleaseNotesDialog app={notesApp} onClose={() => setNotesApp(null)} />}
 
           {unknownApps.map((pkg, i) => (
             <div key={`unknown-${pkg.name}-${i}`} className="w-full text-xs py-2 px-2.5 rounded-md border border-warning/20 bg-warning/5">

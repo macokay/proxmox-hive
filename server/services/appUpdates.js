@@ -372,7 +372,7 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
     }
     const identity = bootstrap.slug || target.marker
     const status = target.pinned ? (comparison === 0 ? 'current' : 'pending') : (comparison > 0 ? 'pending' : 'current')
-    const item = { name: target.marker, currentVersion, newVersion: release.version, status, source: 'app-api', appType: 'community', slug: identity, updatePath: command.path, tagPrefix: target.tagPrefix }
+    const item = { name: target.marker, currentVersion, newVersion: release.version, status, source: 'app-api', appType: 'community', slug: identity, updatePath: command.path, tagPrefix: target.tagPrefix, releaseNotes: { type: 'github', repo: target.repo, tagPrefix: target.tagPrefix || '' } }
     return { slug: identity, updates: status === 'pending' ? [item] : [], statuses: [item] }
   } catch (error) {
     return unknown(`Community Scripts check failed: ${error.message}`)
