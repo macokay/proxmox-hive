@@ -27,6 +27,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
     ...(lxc?.appStatuses || []).filter(p => p.status === 'unknown'),
     ...legacyUnknown.filter(old => !(lxc?.appStatuses || []).some(item => item.name === old.name)),
   ]
+  const informationalApps = (lxc?.appStatuses || []).filter(p => ['managed', 'manual'].includes(p.status))
   const appCount = appUpdates.length
   const totalUpdates = aptCount + appCount
   const hasUpdates = totalUpdates > 0
@@ -157,6 +158,16 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
             </button>
           ))}
 
+          {informationalApps.map(pkg => (
+            <div key={pkg.name} className="w-full text-xs py-2 px-2.5 rounded-md border border-border bg-base-800">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-white/80 flex-1 min-w-0 truncate">{pkg.displayName || pkg.name}</span>
+                <span className="text-muted">{pkg.status === 'managed' ? 'APT' : 'Manual'}</span>
+                <span className="text-muted">{pkg.currentVersion}</span>
+              </div>
+              <div className="text-[10px] text-muted mt-1">{pkg.reason}</div>
+            </div>
+          ))}
           {unknownApps.map((pkg, i) => (
             <div key={`unknown-${pkg.name}-${i}`} className="w-full text-xs py-2 px-2.5 rounded-md border border-warning/20 bg-warning/5">
               <div className="flex items-center gap-2">

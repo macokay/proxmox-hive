@@ -1,3 +1,4 @@
+import { communityFallback } from './communityFallback.js'
 import { createSSHConnection, toVmid } from './ssh.js'
 import { communityReleaseTarget } from './communityReleaseParser.js'
 
@@ -337,7 +338,14 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
     const script = await fetchCommunityScript(`${bootstrap.base}/ct/${bootstrap.scriptName}.sh`)
     if (!script) return unknown(`Could not read official ${bootstrap.scriptName}.sh from ${bootstrap.base}.`)
     const target = communityReleaseTarget(script, bootstrap.slug || bootstrap.scriptName)
-    if (target.error) return unknown(target.error)
+    if (target.error) {
+      const identity = bootstrap.slug || bootstrap.scriptName
+      const fallback = await communityFallback(script, identity, cmd => execInLXC(sshConfig, vmid, cmd))
+      if (fallback) return { slug: identity, updates: [], statuses: [{
+        ...fallback, name: identity, slug: identity, source: 'app-api', appType: 'community'
+      }] }
+      return unknown(target.error)
+    }
     const marker = target.marker
     const markerRead = await execInLXC(sshConfig, vmid, `cat -- /root/.${marker} 2>/dev/null`)
     const currentVersion = markerRead.code === 0 ? markerRead.stdout.trim() : null
