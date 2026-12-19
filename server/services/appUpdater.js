@@ -1,5 +1,6 @@
 import { createSSHConnection, toVmid } from './ssh.js'
-import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API } from './appUpdates.js'
+import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API, detectCommunityUpdate, detectCustomUpdates, compareCommunityVersions } from './appUpdates.js'
+import { customApplyCommand, confirmedCustomUpdate } from './customUpdater.js'
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
@@ -38,12 +39,80 @@ export async function updateApp(vmid, appUpdate, onLog, site) {
   onLog(`\n[app-updater] Updating ${name} (${appType})\n`)
 
   switch (appType) {
+    case 'community': return updateCommunity(sshConfig, vmid, appUpdate, onLog)
+    case 'custom':    return updateCustom(sshConfig, vmid, appUpdate, onLog)
     case 'arr':      return updateArrApp(sshConfig, vmid, name, newVersion, onLog)
     case 'plex':     return updatePlex(sshConfig, vmid, newVersion, downloadUrl, onLog)
     case 'jellyfin': return updateJellyfin(sshConfig, vmid, onLog)
     case 'overseerr': return updateSeerr(sshConfig, vmid, name, onLog)
     default:         return updateViaApt(sshConfig, vmid, name, onLog)
   }
+}
+
+async function updateCustom(sshConfig, vmid, requested, onLog) {
+  const command = customApplyCommand(requested.id)
+  const confirmed = confirmedCustomUpdate(await detectCustomUpdates(sshConfig, vmid), requested)
+  if (!confirmed) {
+    onLog('[custom-updater] Update could not be confirmed. Refresh the check.\n')
+    return false
+  }
+  const code = await execStreamInLXC(sshConfig, vmid, command, onLog, 120 * 60 * 1000)
+  if (code !== 0) {
+    onLog(`[custom-updater] Exit code ${code}. Check the container before retrying.\n`)
+    return false
+  }
+  const after = await detectCustomUpdates(sshConfig, vmid)
+  if (!after?.statuses.some(item => item.name === requested.name && item.currentVersion === requested.newVersion && item.status !== 'unknown')) {
+    onLog('[custom-updater] The requested version could not be confirmed after updating.\n')
+    return false
+  }
+  onLog(`[custom-updater] Confirmed ${requested.name} ${requested.newVersion}.\n`)
+  return true
+}
+
+export function communityVersionConfirmed(statuses, pending) {
+  const installed = statuses.find(item => item.slug === pending.slug && item.status !== 'unknown')
+  return installed && compareCommunityVersions(installed.currentVersion, pending.newVersion, pending.tagPrefix || '') === 0
+    ? installed : null
+}
+
+async function updateCommunity(sshConfig, vmid, appUpdate, onLog) {
+  if (appUpdate.status !== 'pending' || !appUpdate.newVersion || appUpdate.newVersion === 'unknown') {
+    onLog('[app-updater] This Community Script version is unknown; refresh the check before updating.\n')
+    return false
+  }
+  // Re-discover the local bootstrap and the official pin before executing anything.
+  const { slug, updates } = await detectCommunityUpdate(sshConfig, vmid)
+  const pending = updates.find(u => u.status === 'pending' && u.slug === appUpdate.slug && u.newVersion === appUpdate.newVersion)
+  if (!slug || !pending) {
+    onLog('[app-updater] Community Scripts update could not be confirmed. Run a fresh check.\n')
+    return false
+  }
+  const updatePath = pending.updatePath || '/usr/bin/update'
+  if (!/^\/[A-Za-z0-9._/-]+$/.test(updatePath)) {
+    onLog('[app-updater] The resolved Community Scripts update command has an unsupported path. Update not started.\n')
+    return false
+  }
+  onLog(`[app-updater] Running the resolved Community Scripts update command for ${slug}. This may take a while.\n`)
+  const code = await execStreamInLXC(sshConfig, vmid, updatePath, onLog, 30 * 60 * 1000)
+  if (code !== 0) {
+    onLog(`[app-updater] update exited with code ${code}. Check the container before retrying.\n`)
+    return false
+  }
+  // Reuse the detector's actual marker and catalog after the updater exits.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(5000)
+    const result = await detectCommunityUpdate(sshConfig, vmid)
+    const installed = communityVersionConfirmed(result.statuses, pending)
+    if (installed) {
+      onLog(`[app-updater] Confirmed ${slug} version ${installed.currentVersion}.\n`)
+      return true
+    }
+    const detail = result.statuses.find(item => item.slug === pending.slug)
+    onLog(`[app-updater] Verification ${attempt + 1}/3: ${detail?.reason || detail?.currentVersion || 'version unavailable'}.\n`)
+  }
+  onLog(`[app-updater] Updater exited successfully, but ${slug} ${pending.newVersion} could not be verified. Check the application before retrying.\n`)
+  return false
 }
 
 async function updateArrApp(sshConfig, vmid, appName, newVersion, onLog) {

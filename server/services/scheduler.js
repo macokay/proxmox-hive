@@ -1,6 +1,6 @@
 import cron from 'node-cron'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
-import { detectAppUpdates } from './appUpdates.js'
+import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
 import { broadcast, getActiveJobs } from '../broadcast.js'
@@ -529,13 +529,22 @@ export async function runCheck(siteId) {
         }
 
         let appUpdates = []
-        if (pm === 'apt') {
-          try { appUpdates = await detectAppUpdates(vmid, site) } catch { }
+        let appStatuses = []
+        {
+          try {
+            const detected = pm === 'apt'
+              ? await detectAppUpdates(vmid, site)
+              : await detectCustomUpdates(site.ssh, vmid)
+            if (detected) {
+              appUpdates = detected.updates
+              appStatuses = detected.statuses
+            }
+          } catch { }
         }
 
         // Detect kept-back packages (require full-upgrade)
         let keptBackNames = new Set()
-        try {
+        if (pm === 'apt') try {
           const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'apt-get -s upgrade 2>/dev/null || true'))
           keptBackNames = parseKeptBack(dryRun)
         } catch { }
@@ -544,9 +553,9 @@ export async function runCheck(siteId) {
         const filteredPkgs = packages
           .filter(p => !appNames.has(p.name))
           .map(p => keptBackNames.has(p.name) ? { ...p, keptBack: true } : p)
-        results.lxc.push({ vmid, name: lxcInfo.name, updates: filteredPkgs.length + appUpdates.length, packages: filteredPkgs, appUpdates, running: true, pm })
+        results.lxc.push({ vmid, name: lxcInfo.name, updates: filteredPkgs.length + appUpdates.length, packages: filteredPkgs, appUpdates, appStatuses, running: true, pm })
       } catch (e) {
-        results.lxc.push({ vmid, name: lxcInfo.name, updates: 0, packages: [], appUpdates: [], running: true, error: e.message })
+        results.lxc.push({ vmid, name: lxcInfo.name, updates: 0, packages: [], appUpdates: [], appStatuses: [], running: true, error: e.message })
       }
     }
 
@@ -634,6 +643,7 @@ export async function runCheck(siteId) {
     ...(results.error ? [results.error] : []),
     ...listFailures,
     ...results.lxc.filter(l => l.error).map(l => `${l.name} (CT ${l.vmid}): ${l.error}`),
+    ...results.lxc.flatMap(l => (l.appStatuses || []).filter(a => a.status === 'unknown').map(a => `${l.name} (CT ${l.vmid}) ${a.name}: ${a.reason}`)),
     ...results.vms.filter(v => v.error).map(v => `${v.name} (VM ${v.vmid}): ${v.error}`),
   ]
 
@@ -728,31 +738,48 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
     } else if (target === 'lxc') {
       const pm = await detectLxcPackageManager(site, vmid)
 
-      if (pm === 'apt') {
-        const dns = await checkTargetDns(site, vmid)
-        if (!dns.ok) {
-          onLog(`\nERROR: CT ${vmid} cannot resolve ${dns.host} — apt would stall on every lookup.\n`)
-          onLog(`Its nameserver is unreachable from inside the container. Fix with:\n`)
-          onLog(`  pct set ${vmid} --nameserver "<working-dns-ip>"\n`)
-          onLog(`then rewrite /etc/resolv.conf in the container or restart it.\n`)
-          return finish(false)
+      // Custom adapters also work on guests without APT. Selecting only an
+      // adapter must never implicitly trigger a distribution-wide upgrade.
+      if (pm !== 'apt') {
+        const custom = appUpdates.filter(u => u.appType === 'custom' && u.source === 'app-api' && (!packages || packages.includes(u.name)))
+        for (const app of custom) {
+          if (!await updateApp(vmid, app, onLog, site)) return finish(false)
+          appInstalled.push({ name: app.name, from: app.currentVersion, to: app.newVersion, action: 'upgrade' })
         }
-        const appApiUpdates = appUpdates.filter(u => u.source === 'app-api')
+        if (custom.length && packages && packages.every(name => custom.some(app => app.name === name))) return finish(true)
+      }
+
+      if (pm === 'apt') {
+        const hasAptSelection = !packages || packages.some(name => !appUpdates.some(u => u.source === 'app-api' && u.name === name))
+        if (hasAptSelection) {
+          const dns = await checkTargetDns(site, vmid)
+          if (!dns.ok) {
+            onLog(`\nERROR: CT ${vmid} cannot resolve ${dns.host} — apt would stall on every lookup.\n`)
+            onLog(`Its nameserver is unreachable from inside the container. Fix with:\n`)
+            onLog(`  pct set ${vmid} --nameserver "<working-dns-ip>"\n`)
+            onLog(`then rewrite /etc/resolv.conf in the container or restart it.\n`)
+            return finish(false)
+          }
+        }
+        const appApiUpdates = appUpdates.filter(u => u.source === 'app-api' && (!packages || packages.includes(u.name)))
         for (const appUpdate of appApiUpdates) {
           const ok = await updateApp(vmid, appUpdate, onLog, site)
+          if (!ok && appUpdate.appType === 'custom') return finish(false)
           if (!ok) success = false
           else appInstalled.push({ name: appUpdate.name, from: appUpdate.currentVersion || null, to: appUpdate.newVersion || null, action: 'upgrade' })
         }
-        const pending = (packages && packages.length > 0)
-          ? packages
-          : (site.lastCheck?.lxc?.find(l => l.vmid === vmid)?.packages || []).map(p => p.name)
+        const appNames = new Set(appUpdates.filter(u => u.source === 'app-api').map(u => u.name))
+        const aptSelection = packages ? packages.filter(name => !appNames.has(name)) : null
+        const pending = aptSelection ?? (site.lastCheck?.lxc?.find(l => l.vmid === vmid)?.packages || []).map(p => p.name)
         await warnIfUpgradingOwnDocker(site, vmid, pending, onLog)
 
-        onLog('\n[apt] Running package upgrade...\n')
-        const cmd = (packages && packages.length > 0)
-          ? lxcAptSelectiveUpgradeCmd(site, vmid, packages)
-          : lxcAptUpgradeCmd(site, vmid)
-        await siteExecStream(site, cmd, onLog, (code) => { if (code !== 0) success = false })
+        if (aptSelection === null || aptSelection.length > 0) {
+          onLog('\n[apt] Running package upgrade...\n')
+          const cmd = aptSelection
+            ? lxcAptSelectiveUpgradeCmd(site, vmid, aptSelection)
+            : lxcAptUpgradeCmd(site, vmid)
+          await siteExecStream(site, cmd, onLog, (code) => { if (code !== 0) success = false })
+        }
 
         // Force-install any held-back packages (apt-get install bypasses the hold where dist-upgrade cannot)
         const lxcData = site.lastCheck?.lxc?.find(l => l.vmid === vmid)
@@ -828,6 +855,7 @@ function pruneLastCheck(siteId, target, vmid, selected, touched) {
     if (!e) return
     e.packages = prune(e.packages)
     e.appUpdates = prune(e.appUpdates)
+    e.appStatuses = prune(e.appStatuses)
     e.updates = e.packages.length + e.appUpdates.length
   } else if (target === 'vm') {
     const e = s.lastCheck.vms?.find(v => v.vmid === vmid)

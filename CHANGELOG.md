@@ -4,6 +4,18 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- Verify Community Scripts updates using normalized application versions, retrying after the updater exits.
+- Hide up-to-date helper rows while retaining pending and unknown results.
+
+### Added
+- Detect Community Scripts updates from supported HTTPS release catalogs with static asset patterns and version markers, including architecture-specific downloads. Reject unsupported patterns and non-public catalog hosts.
+- Add an opt-in, versioned protocol for custom LXC update adapters, with separate read-only checks and explicit apply commands.
+- Detect official Community Scripts helpers through the PATH-winning `update` command, statically reading its source and matching the application's `check_for_gh_release` and `fetch_and_deploy_gh_release` calls. Use each call's marker name, repo, pin, and channel; compare supported prefixed, four-part, and SemVer prerelease tags. Show current, pending, or unknown with a reason; unknown checks do not count as updates. A PATH-preferred custom updater is never attributed to a hidden Community Scripts helper. Manual updates retain per-app selection and invoke the resolved official helper.
+- Keep the native *arr, Plex, and Jellyfin detectors authoritative where they apply. Detection reads local and official source text only; it never runs the updater or a downloaded script.
+- Compare compound Community Scripts release labels component by component while retaining the original full tag for GitHub lookup and display. Mixed-direction or structurally ambiguous component changes remain unknown with a diagnostic reason.
+- Tokenize Community Scripts helper calls without evaluating shell syntax, preserving nested quotes and command substitutions as single arguments. Read channel selectors only from the documented `check_for_gh_release` and `fetch_and_deploy_gh_release` argument positions.
+
 ## [1.0.39.1] - 2026-12-16
 
 ### Fixed
