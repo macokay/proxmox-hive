@@ -22,7 +22,6 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const aptCount = lxc?.packages?.length || 0
   const appUpdates = (lxc?.appUpdates || []).filter(p => p.status !== 'unknown')
   const legacyUnknown = (lxc?.appUpdates || []).filter(p => p.status === 'unknown')
-  const currentApps = (lxc?.appStatuses || []).filter(p => p.status === 'current')
   const unknownApps = [
     ...(lxc?.appStatuses || []).filter(p => p.status === 'unknown'),
     ...legacyUnknown.filter(old => !(lxc?.appStatuses || []).some(item => item.name === old.name)),
@@ -32,7 +31,6 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const totalUpdates = aptCount + appCount
   const hasUpdates = totalUpdates > 0
   const hasUnknown = unknownApps.length > 0
-  const hasCurrent = currentApps.length > 0
 
   const [selectedPkgs, setSelectedPkgs] = useState(null)
   const [confirmFullUpgrade, setConfirmFullUpgrade] = useState(false)
@@ -128,7 +126,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
         <div className="mb-3 text-xs text-danger/80 bg-danger/5 border border-danger/10 rounded-md px-3 py-2">{lxc.error}</div>
       )}
 
-      {(hasUpdates || hasUnknown || hasCurrent) && (
+      {(hasUpdates || hasUnknown) && (
         <div className="mb-4 space-y-1">
           {hasUpdates && <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] text-muted uppercase tracking-wider">
@@ -151,7 +149,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
               <div className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center text-[9px] transition-all ${
                 effectiveSelected.has(pkg.name) ? 'bg-accent border-accent text-white' : 'border-base-500'
               }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
-              <span className="font-mono text-white/80 flex-1 text-left min-w-0" style={{wordBreak:'break-all'}} title={pkg.name}>{pkg.name}</span>
+              <span className="font-mono text-white/80 flex-1 text-left min-w-0" title={pkg.name}>{pkg.name}</span>
               <AppBadge appType={pkg.appType} />
               {pkg.status === 'pending' && <span className="text-warning shrink-0">pending</span>}
               <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
@@ -176,15 +174,6 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
                 <span className="text-warning shrink-0">unknown</span>
               </div>
               <div className="text-[10px] text-muted mt-1">{pkg.reason || 'Could not verify the installed or target version.'}</div>
-            </div>
-          ))}
-
-          {currentApps.map((pkg, i) => (
-            <div key={`current-${pkg.name}-${i}`} className="w-full flex items-center gap-2 text-xs py-1.5 px-2.5 rounded-md border border-success/15 bg-success/5">
-              <span className="font-mono text-white/80 flex-1 min-w-0" style={{wordBreak:'break-all'}}>{pkg.name}</span>
-              <AppBadge appType={pkg.appType} />
-              <span className="text-success shrink-0">up to date</span>
-              <span className="text-muted shrink-0 max-w-[90px] truncate" title={pkg.currentVersion}>{pkg.currentVersion}</span>
             </div>
           ))}
 
