@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 const APP_BADGES = {
+  community: { label: 'helper', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
   arr:         { label: 'arr',        color: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
   plex:        { label: 'plex',       color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20' },
   jellyfin:    { label: 'jellyfin',   color: 'bg-purple-400/10 text-purple-300 border-purple-400/20' },
@@ -19,9 +20,18 @@ function AppBadge({ appType }) {
 
 export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSelected, onCardSelect }) {
   const aptCount = lxc?.packages?.length || 0
-  const appCount = lxc?.appUpdates?.length || 0
+  const appUpdates = (lxc?.appUpdates || []).filter(p => p.status !== 'unknown')
+  const legacyUnknown = (lxc?.appUpdates || []).filter(p => p.status === 'unknown')
+  const currentApps = (lxc?.appStatuses || []).filter(p => p.status === 'current')
+  const unknownApps = [
+    ...(lxc?.appStatuses || []).filter(p => p.status === 'unknown'),
+    ...legacyUnknown.filter(old => !(lxc?.appStatuses || []).some(item => item.name === old.name)),
+  ]
+  const appCount = appUpdates.length
   const totalUpdates = aptCount + appCount
   const hasUpdates = totalUpdates > 0
+  const hasUnknown = unknownApps.length > 0
+  const hasCurrent = currentApps.length > 0
 
   const [selectedPkgs, setSelectedPkgs] = useState(null)
   const [confirmFullUpgrade, setConfirmFullUpgrade] = useState(false)
@@ -34,7 +44,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const sortedPackages = [...(lxc.packages || [])].sort((a, b) => (b.keptBack ? 1 : 0) - (a.keptBack ? 1 : 0))
 
   const allPkgNames = [
-    ...(lxc.appUpdates || []).map(p => p.name),
+    ...appUpdates.map(p => p.name),
     ...(lxc.packages || []).map(p => p.name)
   ]
   const effectiveSelected = selectedPkgs ?? new Set(allPkgNames)
@@ -105,6 +115,8 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
               <span className="text-2xl font-semibold text-white tabular-nums">{totalUpdates}</span>
               <span className="text-xs text-muted">update{totalUpdates !== 1 ? 's' : ''}</span>
             </div>
+          ) : hasUnknown ? (
+            <span className="text-xs px-2.5 py-1 rounded-full bg-warning/10 text-warning border border-warning/20">Version unknown</span>
           ) : (
             <span className="text-xs px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/20">Up to date</span>
           )}
@@ -115,9 +127,9 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
         <div className="mb-3 text-xs text-danger/80 bg-danger/5 border border-danger/10 rounded-md px-3 py-2">{lxc.error}</div>
       )}
 
-      {hasUpdates && (
+      {(hasUpdates || hasUnknown || hasCurrent) && (
         <div className="mb-4 space-y-1">
-          <div className="flex items-center justify-between mb-1.5">
+          {hasUpdates && <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] text-muted uppercase tracking-wider">
               {selectionCount === allPkgNames.length ? 'All selected' : `${selectionCount} of ${allPkgNames.length} selected`}
             </span>
@@ -128,9 +140,9 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
                 onClick={() => { setSelectedPkgs(new Set()); setConfirmFullUpgrade(false) }}>None</button>
             </div>
-          </div>
+          </div>}
 
-          {lxc.appUpdates?.slice(0, visibleAppCount).map((pkg, i) => (
+          {appUpdates.slice(0, visibleAppCount).map((pkg, i) => (
             <button key={`app-${i}`} onClick={() => togglePkg(pkg.name)}
               className={`w-full flex items-center gap-2 text-xs py-1.5 px-2.5 rounded-md border text-left transition-all ${
                 effectiveSelected.has(pkg.name) ? 'bg-base-800 border-border' : 'bg-base-900 border-border/40 opacity-50'
@@ -140,8 +152,29 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
               }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
               <span className="font-mono text-white/80 flex-1 text-left min-w-0" style={{wordBreak:'break-all'}} title={pkg.name}>{pkg.name}</span>
               <AppBadge appType={pkg.appType} />
+              {pkg.status === 'pending' && <span className="text-warning shrink-0">pending</span>}
               <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
             </button>
+          ))}
+
+          {unknownApps.map((pkg, i) => (
+            <div key={`unknown-${pkg.name}-${i}`} className="w-full text-xs py-2 px-2.5 rounded-md border border-warning/20 bg-warning/5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-white/80 flex-1 min-w-0" style={{wordBreak:'break-all'}}>{pkg.name}</span>
+                <AppBadge appType={pkg.appType} />
+                <span className="text-warning shrink-0">unknown</span>
+              </div>
+              <div className="text-[10px] text-muted mt-1">{pkg.reason || 'Could not verify the installed or target version.'}</div>
+            </div>
+          ))}
+
+          {currentApps.map((pkg, i) => (
+            <div key={`current-${pkg.name}-${i}`} className="w-full flex items-center gap-2 text-xs py-1.5 px-2.5 rounded-md border border-success/15 bg-success/5">
+              <span className="font-mono text-white/80 flex-1 min-w-0" style={{wordBreak:'break-all'}}>{pkg.name}</span>
+              <AppBadge appType={pkg.appType} />
+              <span className="text-success shrink-0">up to date</span>
+              <span className="text-muted shrink-0 max-w-[90px] truncate" title={pkg.currentVersion}>{pkg.currentVersion}</span>
+            </div>
           ))}
 
           {sortedPackages.slice(0, visibleAptCount).map((pkg, i) => (

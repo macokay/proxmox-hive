@@ -1,5 +1,5 @@
 import { createSSHConnection, toVmid } from './ssh.js'
-import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API } from './appUpdates.js'
+import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API, detectCommunityUpdate } from './appUpdates.js'
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
@@ -38,12 +38,46 @@ export async function updateApp(vmid, appUpdate, onLog, site) {
   onLog(`\n[app-updater] Updating ${name} (${appType})\n`)
 
   switch (appType) {
+    case 'community': return updateCommunity(sshConfig, vmid, appUpdate, onLog)
     case 'arr':      return updateArrApp(sshConfig, vmid, name, newVersion, onLog)
     case 'plex':     return updatePlex(sshConfig, vmid, newVersion, downloadUrl, onLog)
     case 'jellyfin': return updateJellyfin(sshConfig, vmid, onLog)
     case 'overseerr': return updateSeerr(sshConfig, vmid, name, onLog)
     default:         return updateViaApt(sshConfig, vmid, name, onLog)
   }
+}
+
+async function updateCommunity(sshConfig, vmid, appUpdate, onLog) {
+  if (appUpdate.status !== 'pending' || !appUpdate.newVersion || appUpdate.newVersion === 'unknown') {
+    onLog('[app-updater] This Community Script version is unknown; refresh the check before updating.\n')
+    return false
+  }
+  // Re-discover the local bootstrap and the official pin before executing anything.
+  const { slug, updates } = await detectCommunityUpdate(sshConfig, vmid)
+  const pending = updates.find(u => u.status === 'pending' && u.slug === appUpdate.slug && u.newVersion === appUpdate.newVersion)
+  if (!slug || !pending) {
+    onLog('[app-updater] Community Scripts update could not be confirmed. Run a fresh check.\n')
+    return false
+  }
+  const updatePath = pending.updatePath || '/usr/bin/update'
+  if (!/^\/[A-Za-z0-9._/-]+$/.test(updatePath)) {
+    onLog('[app-updater] The resolved Community Scripts update command has an unsupported path. Update not started.\n')
+    return false
+  }
+  onLog(`[app-updater] Running the resolved Community Scripts update command for ${slug}. This may take a while.\n`)
+  const code = await execStreamInLXC(sshConfig, vmid, updatePath, onLog, 30 * 60 * 1000)
+  if (code !== 0) {
+    onLog(`[app-updater] update exited with code ${code}. Check the container before retrying.\n`)
+    return false
+  }
+  const marker = await execInLXC(sshConfig, vmid, `cat -- /root/.${pending.name} 2>/dev/null`)
+  const installed = marker.code === 0 ? marker.stdout.trim() : null
+  if (installed !== pending.newVersion) {
+    onLog(`[app-updater] Expected ${pending.newVersion}, version marker reports ${installed || 'unknown'}. Update not confirmed.\n`)
+    return false
+  }
+  onLog(`[app-updater] Version marker now reports ${installed}.\n`)
+  return true
 }
 
 async function updateArrApp(sshConfig, vmid, appName, newVersion, onLog) {
