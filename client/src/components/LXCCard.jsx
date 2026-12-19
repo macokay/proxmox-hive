@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ReleaseNotesDialog from './ReleaseNotesDialog.jsx'
 
 const APP_BADGES = {
+  custom:      { label: 'custom', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' },
   community: { label: 'helper', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
   arr:         { label: 'arr',        color: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
   plex:        { label: 'plex',       color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20' },
@@ -152,7 +153,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
                 <div className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center text-[9px] transition-all ${
                   effectiveSelected.has(pkg.name) ? 'bg-accent border-accent text-white' : 'border-base-500'
                 }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
-                <span className="font-mono text-white/80 flex-1 text-left min-w-0 truncate" title={pkg.name}>{pkg.name}</span>
+                <span className="font-mono text-white/80 flex-1 text-left min-w-0 truncate" title={pkg.name}>{pkg.displayName || pkg.name}</span>
                 <AppBadge appType={pkg.appType} />
                 <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
               </button>
@@ -176,7 +177,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
           {unknownApps.map((pkg, i) => (
             <div key={`unknown-${pkg.name}-${i}`} className="w-full text-xs py-2 px-2.5 rounded-md border border-warning/20 bg-warning/5">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-white/80 flex-1 min-w-0" style={{wordBreak:'break-all'}}>{pkg.name}</span>
+                <span className="font-mono text-white/80 flex-1 min-w-0" style={{wordBreak:'break-all'}}>{pkg.displayName || pkg.name}</span>
                 <AppBadge appType={pkg.appType} />
                 <span className="text-warning shrink-0">unknown</span>
               </div>

@@ -1,6 +1,6 @@
 import cron from 'node-cron'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
-import { detectAppUpdates } from './appUpdates.js'
+import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
 import { broadcast, getActiveJobs } from '../broadcast.js'
@@ -530,17 +530,21 @@ export async function runCheck(siteId) {
 
         let appUpdates = []
         let appStatuses = []
-        if (pm === 'apt') {
+        {
           try {
-            const detected = await detectAppUpdates(vmid, site)
-            appUpdates = detected.updates
-            appStatuses = detected.statuses
+            const detected = pm === 'apt'
+              ? await detectAppUpdates(vmid, site)
+              : await detectCustomUpdates(site.ssh, vmid)
+            if (detected) {
+              appUpdates = detected.updates
+              appStatuses = detected.statuses
+            }
           } catch { }
         }
 
         // Detect kept-back packages (require full-upgrade)
         let keptBackNames = new Set()
-        try {
+        if (pm === 'apt') try {
           const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'apt-get -s upgrade 2>/dev/null || true'))
           keptBackNames = parseKeptBack(dryRun)
         } catch { }
@@ -734,18 +738,33 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
     } else if (target === 'lxc') {
       const pm = await detectLxcPackageManager(site, vmid)
 
+      // Custom adapters also work on guests without APT. Selecting only an
+      // adapter must never implicitly trigger a distribution-wide upgrade.
+      if (pm !== 'apt') {
+        const custom = appUpdates.filter(u => u.appType === 'custom' && u.source === 'app-api' && (!packages || packages.includes(u.name)))
+        for (const app of custom) {
+          if (!await updateApp(vmid, app, onLog, site)) return finish(false)
+          appInstalled.push({ name: app.name, from: app.currentVersion, to: app.newVersion, action: 'upgrade' })
+        }
+        if (custom.length && packages && packages.every(name => custom.some(app => app.name === name))) return finish(true)
+      }
+
       if (pm === 'apt') {
-        const dns = await checkTargetDns(site, vmid)
-        if (!dns.ok) {
-          onLog(`\nERROR: CT ${vmid} cannot resolve ${dns.host} — apt would stall on every lookup.\n`)
-          onLog(`Its nameserver is unreachable from inside the container. Fix with:\n`)
-          onLog(`  pct set ${vmid} --nameserver "<working-dns-ip>"\n`)
-          onLog(`then rewrite /etc/resolv.conf in the container or restart it.\n`)
-          return finish(false)
+        const hasAptSelection = !packages || packages.some(name => !appUpdates.some(u => u.source === 'app-api' && u.name === name))
+        if (hasAptSelection) {
+          const dns = await checkTargetDns(site, vmid)
+          if (!dns.ok) {
+            onLog(`\nERROR: CT ${vmid} cannot resolve ${dns.host} — apt would stall on every lookup.\n`)
+            onLog(`Its nameserver is unreachable from inside the container. Fix with:\n`)
+            onLog(`  pct set ${vmid} --nameserver "<working-dns-ip>"\n`)
+            onLog(`then rewrite /etc/resolv.conf in the container or restart it.\n`)
+            return finish(false)
+          }
         }
         const appApiUpdates = appUpdates.filter(u => u.source === 'app-api' && (!packages || packages.includes(u.name)))
         for (const appUpdate of appApiUpdates) {
           const ok = await updateApp(vmid, appUpdate, onLog, site)
+          if (!ok && appUpdate.appType === 'custom') return finish(false)
           if (!ok) success = false
           else appInstalled.push({ name: appUpdate.name, from: appUpdate.currentVersion || null, to: appUpdate.newVersion || null, action: 'upgrade' })
         }

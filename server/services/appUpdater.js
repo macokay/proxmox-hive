@@ -1,5 +1,6 @@
 import { createSSHConnection, toVmid } from './ssh.js'
-import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API, detectCommunityUpdate, compareCommunityVersions } from './appUpdates.js'
+import { execInLXC, curlInLXC, findArrConfig, ARR_PORTS, ARR_API, detectCommunityUpdate, detectCustomUpdates, compareCommunityVersions } from './appUpdates.js'
+import { customApplyCommand, confirmedCustomUpdate } from './customUpdater.js'
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
@@ -39,12 +40,34 @@ export async function updateApp(vmid, appUpdate, onLog, site) {
 
   switch (appType) {
     case 'community': return updateCommunity(sshConfig, vmid, appUpdate, onLog)
+    case 'custom':    return updateCustom(sshConfig, vmid, appUpdate, onLog)
     case 'arr':      return updateArrApp(sshConfig, vmid, name, newVersion, onLog)
     case 'plex':     return updatePlex(sshConfig, vmid, newVersion, downloadUrl, onLog)
     case 'jellyfin': return updateJellyfin(sshConfig, vmid, onLog)
     case 'overseerr': return updateSeerr(sshConfig, vmid, name, onLog)
     default:         return updateViaApt(sshConfig, vmid, name, onLog)
   }
+}
+
+async function updateCustom(sshConfig, vmid, requested, onLog) {
+  const command = customApplyCommand(requested.id)
+  const confirmed = confirmedCustomUpdate(await detectCustomUpdates(sshConfig, vmid), requested)
+  if (!confirmed) {
+    onLog('[custom-updater] Update could not be confirmed. Refresh the check.\n')
+    return false
+  }
+  const code = await execStreamInLXC(sshConfig, vmid, command, onLog, 120 * 60 * 1000)
+  if (code !== 0) {
+    onLog(`[custom-updater] Exit code ${code}. Check the container before retrying.\n`)
+    return false
+  }
+  const after = await detectCustomUpdates(sshConfig, vmid)
+  if (!after?.statuses.some(item => item.name === requested.name && item.currentVersion === requested.newVersion && item.status !== 'unknown')) {
+    onLog('[custom-updater] The requested version could not be confirmed after updating.\n')
+    return false
+  }
+  onLog(`[custom-updater] Confirmed ${requested.name} ${requested.newVersion}.\n`)
+  return true
 }
 
 export function communityVersionConfirmed(statuses, pending) {
@@ -76,8 +99,7 @@ async function updateCommunity(sshConfig, vmid, appUpdate, onLog) {
     onLog(`[app-updater] update exited with code ${code}. Check the container before retrying.\n`)
     return false
   }
-  // Use the same discovery logic as the check, including the helper's actual
-  // marker and catalog. Services may still be restarting after the updater exits.
+  // Reuse the detector's actual marker and catalog after the updater exits.
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await sleep(5000)
     const result = await detectCommunityUpdate(sshConfig, vmid)
