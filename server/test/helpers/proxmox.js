@@ -7,7 +7,7 @@ const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 a
 
 export async function fakeProxmox() {
   const commands = []
-  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null })
+  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null, custom: {} })
   const state = fresh()
 
   async function reply(cmd) {
@@ -48,6 +48,19 @@ export async function fakeProxmox() {
     const ct = Number(cmd.match(/pct exec (\d+)/)?.[1])
     if (ct) {
       if (fail.ct === ct) return null
+      if (cmd.includes('/etc/proxmox-hive/hive-update')) {
+        const adapter = state.custom[ct]
+        if (cmd.includes('--apply ')) {
+          if (!adapter || adapter.fail) return { code: 1 }
+          adapter.currentVersion = adapter.newVersion
+          adapter.status = 'current'
+          return {}
+        }
+        if (cmd.includes('--check')) return adapter
+          ? { out: JSON.stringify({ schema: 1, updates: [adapter] }) }
+          : { code: 1 }
+        return { out: adapter ? '0 755 directory\n0 755 directory\n0 755 regular file\n' : 'absent\n' }
+      }
       if (/command -v apk/.test(cmd)) return { out: `${state.pm || 'apt'}\n` }
       if (/apt list --upgradable/.test(cmd)) return fail.ctApt === ct ? { code: 100 } : { out: packageList(state.ctPackages) }
       return {}

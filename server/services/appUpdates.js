@@ -1,6 +1,7 @@
 import { createSSHConnection, toVmid } from './ssh.js'
 import { communityReleaseTarget } from './communityReleaseParser.js'
 import { communityCatalogTarget, catalogVersion, fetchCommunityCatalog } from './communityReleaseCatalog.js'
+import { detectCustomUpdates as detectCustomUpdater } from './customUpdater.js'
 
 // ─── SSH helpers ──────────────────────────────────────────────────────────────
 
@@ -19,6 +20,10 @@ async function execInLXC(sshConfig, vmid, cmd) {
       stream.on('close', code => { conn.end(); resolve({ stdout, stderr, code }) })
     })
   })
+}
+
+export async function detectCustomUpdates(sshConfig, vmid) {
+  return detectCustomUpdater(sshConfig, vmid, execInLXC)
 }
 
 // Write content via base64 to avoid all quoting issues
@@ -381,6 +386,9 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
 
 export async function detectAppUpdates(vmid, site) {
   const sshConfig = site.ssh
+  const custom = await detectCustomUpdates(sshConfig, vmid)
+  // An installed adapter owns application detection for this container.
+  if (custom) return custom
   const appUpdates = []
   const community = await detectCommunityUpdate(sshConfig, vmid)
 
