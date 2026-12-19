@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { getReleaseNotes, validNotesRequest } from '../services/releaseNotes.js'
 import net from 'net'
 import os from 'os'
 import { createSSHConnection, toVmid, toVmidList, validVmids, toPackageNames } from '../services/ssh.js'
@@ -14,6 +15,12 @@ import { broadcast } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, checkDockerSocket } from '../services/selfUpdate.js'
 
 const router = Router()
+
+router.post('/release-notes', async (req, res) => {
+  if (!validNotesRequest(req.body)) return res.status(400).json({ error: 'Invalid release notes request.' })
+  try { res.json(await getReleaseNotes(req.body)) }
+  catch (error) { res.status(502).json({ error: error.message || 'Could not load release notes.' }) }
+})
 
 // ─── Version ──────────────────────────────────────────────────────────────────
 

@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- Show release notes for supported application updates, including intermediate GitHub releases and advisory migration keywords.
+
 ### Fixed
 - Verify Community Scripts updates using the detected application version and normalized release labels, retrying briefly after the updater exits.
 - Hide up-to-date helper rows in LXC cards while retaining pending and unknown results.
