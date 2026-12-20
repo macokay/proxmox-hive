@@ -28,11 +28,16 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
     ...(lxc?.appStatuses || []).filter(p => p.status === 'unknown'),
     ...legacyUnknown.filter(old => !(lxc?.appStatuses || []).some(item => item.name === old.name)),
   ]
-  const informationalApps = (lxc?.appStatuses || []).filter(p => ['managed', 'manual'].includes(p.status))
   const appCount = appUpdates.length
   const totalUpdates = aptCount + appCount
   const hasUpdates = totalUpdates > 0
   const hasUnknown = unknownApps.length > 0
+  // A "managed by APT" row only repeats what the package list says, so it shows next to
+  // something else on the card. A "manual" row stays: Hive cannot check that app, and
+  // "Up to date" alone would claim more than it knows.
+  const manualApps = (lxc?.appStatuses || []).filter(p => p.status === 'manual')
+  const managedApps = (lxc?.appStatuses || []).filter(p => p.status === 'managed')
+  const informationalApps = [...manualApps, ...(hasUpdates || hasUnknown ? managedApps : [])]
   const hasInformational = informationalApps.length > 0
 
   const [notesApp, setNotesApp] = useState(null)

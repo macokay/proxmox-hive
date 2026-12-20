@@ -7,6 +7,11 @@ All notable changes to Proxmox Hive are documented here.
 ### Added
 - A new Hive container now shows a login banner in the Proxmox console with the app name, OS, hostname and IP address, like other community-script containers
 
+## [1.0.40.1] - 2026-12-20
+
+### Fixed
+- A container with nothing to update no longer shows the "managed by APT" row, so its card reads "Up to date" like the others. The row still shows next to a pending update or an unknown version, and "Manual" rows stay because Hive cannot check those apps.
+
 ## [1.0.40.0] - 2026-12-20
 
 ### Added
