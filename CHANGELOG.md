@@ -4,6 +4,11 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.40.2] - 2026-12-20
+
+### Fixed
+- The summary at the top no longer says "Everything is up to date" when an app could not be checked. It reads "No updates found" with a line saying how many apps could not be checked. The same line shows under a count of updates, and the summary for all sites follows the same rule.
+
 ## [1.0.40.1] - 2026-12-20
 
 ### Fixed
