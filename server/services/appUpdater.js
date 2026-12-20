@@ -94,7 +94,8 @@ async function updateCommunity(sshConfig, vmid, appUpdate, onLog) {
     return false
   }
   onLog(`[app-updater] Running the resolved Community Scripts update command for ${slug}. This may take a while.\n`)
-  const code = await execStreamInLXC(sshConfig, vmid, updatePath, onLog, 30 * 60 * 1000)
+  // PHS_SILENT=1 makes the helper pick silent mode and refuse questions instead of waiting for an answer
+  const code = await execStreamInLXC(sshConfig, vmid, `env PHS_SILENT=1 ${updatePath} </dev/null`, onLog, 30 * 60 * 1000)
   if (code !== 0) {
     onLog(`[app-updater] update exited with code ${code}. Check the container before retrying.\n`)
     return false
@@ -219,10 +220,15 @@ async function updateJellyfin(sshConfig, vmid, onLog) {
 }
 
 async function updateSeerr(sshConfig, vmid, appName, onLog) {
-  onLog(`[app-updater] Restarting ${appName}...\n`)
-  const { code } = await execInLXC(sshConfig, vmid, `systemctl restart ${appName} 2>/dev/null`)
-  onLog(code === 0 ? `[app-updater] Restarted.\n` : `[app-updater] Restart failed.\n`)
-  return code === 0
+  // A restart does not install anything. Overseerr and Jellyseerr update through
+  // their Community Scripts helper, so run that or say plainly that Hive cannot.
+  const { updates } = await detectCommunityUpdate(sshConfig, vmid)
+  const pending = updates.find(u => u.status === 'pending')
+  if (!pending) {
+    onLog(`[app-updater] Hive found no Community Scripts update for ${appName}. Update it from its own settings page or run update in the container.\n`)
+    return false
+  }
+  return updateCommunity(sshConfig, vmid, pending, onLog)
 }
 
 async function updateViaApt(sshConfig, vmid, packageName, onLog) {

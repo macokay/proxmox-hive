@@ -226,7 +226,10 @@ function parseVersionComponent(value) {
 
 function comparableVersion(value, tagPrefix = '') {
   let raw = String(value || '').trim()
-  if (tagPrefix && raw.startsWith(tagPrefix)) raw = raw.slice(tagPrefix.length)
+  // A name prefix ("release-", "app@") is not part of the version. A prefix that
+  // starts with a version number ("v5.") only selects a release line, and the
+  // installed marker keeps those digits, so stripping it would compare 3.1 with 5.3.1.
+  if (tagPrefix && !/^[vV]?\d/.test(tagPrefix) && raw.startsWith(tagPrefix)) raw = raw.slice(tagPrefix.length)
   const components = raw.split('_')
   if (components.some(part => !part)) return null
   const parsed = components.map(parseVersionComponent)
@@ -283,6 +286,30 @@ async function fetchCommunityScript(url) {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+// Newest stable release in a tag channel, or why it cannot be named safely.
+// Pre-releases and drafts never count: the helper deploys the stable release.
+export function pickChannelRelease(data, tagPrefix = '') {
+  const releases = data.filter(release => !release.draft && !release.prerelease && release.tag_name?.startsWith(tagPrefix))
+  if (!releases.length) return { error: `No GitHub releases match tag channel "${tagPrefix}".` }
+  // The channel is comparable only when every candidate tag has a supported
+  // version form; otherwise choosing one could disagree with the helper.
+  const ordered = releases.map(release => ({ release, parsed: comparableVersion(release.tag_name, tagPrefix) }))
+  if (ordered.some(item => !item.parsed)) return { error: `The "${tagPrefix}" channel contains tags that cannot be compared reliably.` }
+  for (let i = 0; i < releases.length; i++) {
+    for (let j = i + 1; j < releases.length; j++) {
+      const comparison = compareCommunityVersionsDetailed(releases[i].tag_name, releases[j].tag_name, tagPrefix)
+      if (comparison.comparison == null) return { error: `Cannot order releases in the "${tagPrefix}" channel: ${comparison.reason}` }
+    }
+  }
+  ordered.sort((a, b) => compareCommunityVersions(a.release.tag_name, b.release.tag_name, tagPrefix))
+  const newestByVersion = ordered.at(-1).release
+  const newestByReleaseOrder = releases[0]
+  if (compareCommunityVersions(newestByVersion.tag_name, newestByReleaseOrder.tag_name, tagPrefix) !== 0) {
+    return { error: `Release order and version order disagree in the "${tagPrefix}" channel.` }
+  }
+  return { version: newestByReleaseOrder.tag_name }
+}
+
 async function communityRelease(target) {
   if (target.pinned) {
     const url = `https://api.github.com/repos/${target.repo}/releases/tags/${encodeURIComponent(target.pinned)}`
@@ -303,30 +330,19 @@ async function communityRelease(target) {
     if (!Array.isArray(data)) {
       return data.tag_name ? { repo: target.repo, version: data.tag_name, tagPrefix: target.tagPrefix } : { error: 'GitHub latest release response has no tag name.' }
     }
-    const releases = data.filter(release => !release.draft && release.tag_name?.startsWith(target.tagPrefix))
-    if (!releases.length) return { error: `No GitHub releases match tag channel "${target.tagPrefix}" for ${target.repo}.` }
-    // The channel is comparable only when every candidate tag has a supported
-    // version form; otherwise choosing one could disagree with the helper.
-    const ordered = releases.map(release => ({ release, parsed: comparableVersion(release.tag_name, target.tagPrefix) }))
-    if (ordered.some(item => !item.parsed)) return { error: `The "${target.tagPrefix}" channel contains tags that cannot be compared reliably.` }
-    for (let i = 0; i < releases.length; i++) {
-      for (let j = i + 1; j < releases.length; j++) {
-        const comparison = compareCommunityVersionsDetailed(releases[i].tag_name, releases[j].tag_name, target.tagPrefix)
-        if (comparison.comparison == null) return { error: `Cannot order releases in the "${target.tagPrefix}" channel: ${comparison.reason}` }
-      }
-    }
-    ordered.sort((a, b) => compareCommunityVersions(a.release.tag_name, b.release.tag_name, target.tagPrefix))
-    const newestByVersion = ordered.at(-1).release
-    const newestByReleaseOrder = releases[0]
-    if (compareCommunityVersions(newestByVersion.tag_name, newestByReleaseOrder.tag_name, target.tagPrefix) !== 0) {
-      return { error: `Release order and version order disagree in the "${target.tagPrefix}" channel for ${target.repo}.` }
-    }
-    return { repo: target.repo, version: newestByReleaseOrder.tag_name, tagPrefix: target.tagPrefix }
+    const picked = pickChannelRelease(data, target.tagPrefix)
+    return picked.error ? picked : { repo: target.repo, version: picked.version, tagPrefix: target.tagPrefix }
   } catch (error) { return { error: `GitHub release lookup for ${target.repo} failed: ${error.message}` } }
 }
 
 function githubHeaders() {
   return { 'User-Agent': 'Proxmox-Hive', Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+}
+
+// The name of the app a container's old tteck `update` command pulls, or null.
+export function legacyHelperName(text) {
+  const m = String(text || '').match(/https:\/\/(?:github\.com\/tteck\/Proxmox\/raw|raw\.githubusercontent\.com\/tteck\/Proxmox)\/[^\s"')]*\/ct\/([A-Za-z0-9._-]+)\.sh/)
+  return m ? m[1] : null
 }
 
 export async function detectCommunityUpdate(sshConfig, vmid) {
@@ -335,7 +351,17 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
   const bootstrap = communityBootstrapInfo(command.text)
   // A PATH-preferred custom updater owns the command. Do not infer the hidden
   // /usr/bin Community Scripts helper or claim its app as installed.
-  if (!bootstrap) return { slug: null, updates: [], statuses: [] }
+  if (!bootstrap) {
+    // Containers made with the retired tteck scripts pull ct/<app>.sh from a repo
+    // that no longer matches today's helpers, and leave no version marker to read.
+    const legacy = legacyHelperName(command.text)
+    if (!legacy) return { slug: null, updates: [], statuses: [] }
+    return { slug: legacy, updates: [], statuses: [{
+      name: legacy, currentVersion: 'unknown', newVersion: 'unknown', status: 'unknown', source: 'app-api',
+      appType: 'community', slug: legacy,
+      reason: 'This container was made with the old tteck script, which leaves no version Hive can read. Recreate it with the current Community Scripts to get update checks.',
+    }] }
+  }
   const unknown = reason => ({ slug: bootstrap.slug || bootstrap.scriptName, updates: [], statuses: [{
     name: bootstrap.slug || bootstrap.scriptName, currentVersion: 'unknown', newVersion: 'unknown',
     status: 'unknown', reason, source: 'app-api', appType: 'community', slug: bootstrap.slug || bootstrap.scriptName,

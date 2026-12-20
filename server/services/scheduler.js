@@ -643,7 +643,6 @@ export async function runCheck(siteId) {
     ...(results.error ? [results.error] : []),
     ...listFailures,
     ...results.lxc.filter(l => l.error).map(l => `${l.name} (CT ${l.vmid}): ${l.error}`),
-    ...results.lxc.flatMap(l => (l.appStatuses || []).filter(a => a.status === 'unknown').map(a => `${l.name} (CT ${l.vmid}) ${a.name}: ${a.reason}`)),
     ...results.vms.filter(v => v.error).map(v => `${v.name} (VM ${v.vmid}): ${v.error}`),
   ]
 

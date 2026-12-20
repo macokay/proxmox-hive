@@ -7,7 +7,7 @@ const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 a
 
 export async function fakeProxmox() {
   const commands = []
-  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null, custom: {} })
+  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null, custom: {}, helper: {} })
   const state = fresh()
 
   async function reply(cmd) {
@@ -60,6 +60,20 @@ export async function fakeProxmox() {
           ? { out: JSON.stringify({ schema: 1, updates: [adapter] }) }
           : { code: 1 }
         return { out: adapter ? '0 755 directory\n0 755 directory\n0 755 regular file\n' : 'absent\n' }
+      }
+      // A container with a Community Scripts helper: `update` text, a version
+      // marker, and an apply that moves the marker to `writes` (or leaves it).
+      const h = state.helper[ct]
+      if (h) {
+        if (/command -v update/.test(cmd)) return { out: `${h.path || '/usr/bin/update'}\n${h.update}` }
+        const marker = cmd.match(/cat -- \/root\/\.(\S+)/)
+        if (marker) return marker[1] === h.marker && h.value ? { out: `${h.value}\n` } : { code: 1 }
+        if (/env PHS_SILENT=1 /.test(cmd)) {
+          if (h.failApply) return { out: 'update failed\n', code: 1 }
+          if (h.writes) h.value = h.writes
+          return { out: 'updated\n' }
+        }
+        if (/systemctl list-units/.test(cmd)) return { out: (h.services || []).map(s => `${s}.service loaded active running`).join('\n') + '\n' }
       }
       if (/command -v apk/.test(cmd)) return { out: `${state.pm || 'apt'}\n` }
       if (/apt list --upgradable/.test(cmd)) return fail.ctApt === ct ? { code: 100 } : { out: packageList(state.ctPackages) }

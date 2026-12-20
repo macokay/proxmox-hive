@@ -33,6 +33,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const totalUpdates = aptCount + appCount
   const hasUpdates = totalUpdates > 0
   const hasUnknown = unknownApps.length > 0
+  const hasInformational = informationalApps.length > 0
 
   const [notesApp, setNotesApp] = useState(null)
   const [selectedPkgs, setSelectedPkgs] = useState(null)
@@ -129,7 +130,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
         <div className="mb-3 text-xs text-danger/80 bg-danger/5 border border-danger/10 rounded-md px-3 py-2">{lxc.error}</div>
       )}
 
-      {(hasUpdates || hasUnknown) && (
+      {(hasUpdates || hasUnknown || hasInformational) && (
         <div className="mb-4 space-y-1">
           {hasUpdates && <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] text-muted uppercase tracking-wider">

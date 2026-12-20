@@ -28,3 +28,8 @@ test('rejects unsafe slugs and missing packages', async () => {
   assert.equal(await communityFallback('apt upgrade', 'x;id', () => { throw Error() }), null)
   assert.equal(await communityFallback('apt upgrade', 'example', async () => ({ code: 1 })), null)
 })
+test('a base OS container is managed by its package list, without probing anything', async () => {
+  const result = await communityFallback('apt -y upgrade', 'debian', () => { throw Error('must not probe') })
+  assert.equal(result.status, 'managed')
+  assert.equal(await communityFallback('apt -y upgrade', 'crafty-controller', async () => ({ code: 1 })), null)
+})

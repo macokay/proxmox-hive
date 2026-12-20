@@ -5,8 +5,12 @@ export function helperManagementMode(script) {
   return null
 }
 
+// Base OS containers carry no application: their updates are the package list.
+const OS_HELPERS = new Set(['alpine', 'almalinux', 'amazonlinux', 'archlinux', 'centos', 'debian', 'devuan', 'fedora', 'gentoo', 'kalilinux', 'linuxmint', 'openeuler', 'opensuse', 'oraclelinux', 'rockylinux', 'ubuntu'])
+
 export async function communityFallback(script, slug, run) {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug || '')) return null
+  if (OS_HELPERS.has(slug)) return { currentVersion: '', newVersion: '', status: 'managed', reason: 'This is a base OS container. Its updates are in the package list.' }
   const mode = helperManagementMode(script)
   if (mode === 'manual') {
     let currentVersion = 'unknown'
