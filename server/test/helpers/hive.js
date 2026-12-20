@@ -20,7 +20,7 @@ const freePort = () => new Promise(resolve => {
   })
 })
 
-export async function startHive() {
+export async function startHive(env = {}) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-test-'))
   const port = await freePort()
   let child
@@ -109,6 +109,6 @@ export async function startHive() {
     },
   }
 
-  await hive.start()
+  await hive.start(env)
   return hive
 }
