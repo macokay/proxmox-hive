@@ -18,7 +18,10 @@ export function communityCatalogTarget(script) {
   const version = body.match(new RegExp(`^\\s*([A-Za-z_][A-Za-z0-9_]*)=\\$\\(basename\\s+"\\$\\{${assetVar}\\}"\\s*\\|\\s*grep\\s+-oE\\s+'\\[0-9\\]\\+\\(\\\\\\.\\[0-9\\]\\+\\)\\+'\\s*\\)`, 'm'))
   if (!version) return null
   const markerRead = body.match(/\b[A-Za-z_][A-Za-z0-9_]*=\$\(cat\s+~\/\.([a-z0-9][a-z0-9._-]{0,62})(?:\s|\))/)
-  if (!markerRead || !new RegExp(`echo\\s+"\\$\\{${version[1]}\\}"\\s*>~\\/\\.${escapeRegex(markerRead[1])}(?:\\s|$)`, 'm').test(body)) return null
+  // The marker ends up in a command inside the container: allow only plain file name characters.
+  const marker = markerRead?.[1]
+  if (!marker || !/^[a-z0-9][a-z0-9._-]{0,62}$/.test(marker)) return null
+  if (!new RegExp(`echo\\s+"\\$\\{${version[1]}\\}"\\s*>~\\/\\.${escapeRegex(marker)}(?:\\s|$)`, 'm').test(body)) return null
   // Only accept literal path characters, escaped dots, one version slot and
   // the standard architecture helper. All other regex or shell syntax is rejected.
   let expression = '', slots = 0, arch = false
@@ -41,7 +44,7 @@ export function communityCatalogTarget(script) {
   let parsed
   try { parsed = new URL(url) } catch { return null }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port || parsed.search || parsed.hash) return null
-  return { url: parsed.href, marker: markerRead[1], expression, needsArch: arch }
+  return { url: parsed.href, marker, expression, needsArch: arch }
 }
 
 export function catalogVersion(html, target, architecture = '') {
