@@ -80,6 +80,10 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
 
 // ─── Update Selection Modal ────────────────────────────────────────────────────
 
+// Apps whose version Hive could not read. They are not updates, but "up to date" would claim too much.
+const unknownAppCount = lc => (lc?.lxc || []).reduce((a, l) => a + (l.appStatuses || []).filter(s => s.status === 'unknown').length, 0)
+const notCheckedText = n => `${n} app${n !== 1 ? 's' : ''} could not be checked`
+
 function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) {
   const [selected, setSelected] = useState(() => {
     const s = new Set()
@@ -310,6 +314,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   // Something that could not be checked must not be summed up as up to date
   const listErrors = site.lastCheck?.listErrors || []
   const checkIncomplete = !!site.lastCheck?.error || listErrors.length > 0 || [...lxcData, ...vmData].some(g => g.error)
+  const unknownApps = unknownAppCount(site.lastCheck)
 
   // All selectable (updatable) containers
   const updatableLXC = lxcData.filter(l => ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running)
@@ -378,9 +383,10 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
           <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : checkIncomplete ? '/cross.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
-              {totalUpdates > 0 ? `${totalUpdates} update${totalUpdates !== 1 ? 's' : ''} available` : checkIncomplete ? 'Check incomplete' : 'Everything is up to date'}
+              {totalUpdates > 0 ? `${totalUpdates} update${totalUpdates !== 1 ? 's' : ''} available` : checkIncomplete ? 'Check incomplete' : unknownApps > 0 ? 'No updates found' : 'Everything is up to date'}
             </div>
             {listErrors.map(e => <div key={e} className="text-xs text-danger/80 mt-0.5">{e}</div>)}
+            {unknownApps > 0 && <div className="text-xs text-warning mt-0.5">{notCheckedText(unknownApps)}</div>}
             <div className="text-xs text-muted mt-0.5">Next check: {site.schedule?.times?.join(' and ')}</div>
           </div>
           {totalUpdates > 0 && (
@@ -531,6 +537,7 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
   }, 0)
 
   const sitesWithData = sites.filter(s => s.lastCheck)
+  const unknownApps = sitesWithData.reduce((sum, site) => sum + unknownAppCount(site.lastCheck), 0)
 
   return (
     <div className="space-y-12">
@@ -539,8 +546,9 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
           <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
-              {totalUpdates > 0 ? `${totalUpdates} total update${totalUpdates !== 1 ? 's' : ''} across ${sitesWithData.length} site${sitesWithData.length !== 1 ? 's' : ''}` : 'All sites up to date'}
+              {totalUpdates > 0 ? `${totalUpdates} total update${totalUpdates !== 1 ? 's' : ''} across ${sitesWithData.length} site${sitesWithData.length !== 1 ? 's' : ''}` : unknownApps > 0 ? 'No updates found' : 'All sites up to date'}
             </div>
+            {unknownApps > 0 && <div className="text-xs text-warning mt-0.5">{notCheckedText(unknownApps)}</div>}
             <div className="text-xs text-muted mt-0.5">{sitesWithData.length} of {sites.length} site{sites.length !== 1 ? 's' : ''} checked</div>
           </div>
         </div>
