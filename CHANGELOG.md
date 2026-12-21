@@ -4,6 +4,12 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- The console of a new container created by `install.sh` shows the OS, hostname, IP address and the web address with port.
+
+### Fixed
+- `install.sh` picks a storage that exists. It always chose `local-lvm`, so creating the container failed on hosts without it.
+
 ### Changed
 - The custom updater documentation now says the protocol is experimental and can change in any release.
 
