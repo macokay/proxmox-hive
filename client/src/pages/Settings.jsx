@@ -253,7 +253,7 @@ function GroupEditor({ groups, lxcList, vmList, onChange }) {
   )
 }
 
-function ContainerList({ items, selectedSet, onToggle, onRetry, loading, error, type }) {
+function ContainerList({ items, selectedSet, onToggle, onRetry, loading, error, type, renderSettings }) {
   const iconSrc = type === 'vm' ? '/vm.svg' : '/lxc.svg'
   const prefix = type === 'vm' ? 'VM' : 'CT'
   const allSelected = items.length > 0 && items.every(i => selectedSet.has(i.vmid))
@@ -295,14 +295,17 @@ function ContainerList({ items, selectedSet, onToggle, onRetry, loading, error, 
         {items.map(item => {
           const isSelected = selectedSet.has(item.vmid)
           return (
-            <button key={item.vmid} onClick={() => onToggle(item.vmid)}
-              className={`w-full flex items-center gap-3 p-3.5 rounded-lg border text-left transition-all ${isSelected ? 'bg-accent/10 border-accent/40 text-white' : 'bg-base-800 border-border text-muted hover:border-base-500 hover:text-white'}`}>
+            <div key={item.vmid} className={`rounded-lg border ${isSelected ? 'bg-accent/10 border-accent/40 text-white' : 'bg-base-800 border-border text-muted'}`}>
+            <button onClick={() => onToggle(item.vmid)} aria-pressed={isSelected}
+              className="w-full flex items-center gap-3 p-3.5 text-left rounded-lg hover:text-white transition-colors">
               <div className={`w-4 h-4 rounded border flex items-center justify-center text-xs shrink-0 transition-all ${isSelected ? 'bg-accent border-accent text-white' : 'border-base-500'}`}>{isSelected && '✓'}</div>
               <img src={iconSrc} className="w-5 h-5 rounded shrink-0" alt="" />
               <span className="font-medium text-sm flex-1">{item.name}</span>
               <span className="text-xs text-muted">{prefix} {item.vmid}</span>
               <span className={`text-xs px-2 py-0.5 rounded-full border ${item.status === 'running' ? 'bg-success/10 text-success border-success/20' : 'bg-base-700 text-muted border-border'}`}>{item.status}</span>
             </button>
+            {isSelected && renderSettings && <div className="px-3.5 pb-3.5">{renderSettings(item)}</div>}
+            </div>
           )
         })}
       </div>
@@ -505,6 +508,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
   const [vmList, setVmList] = useState([])
   const [vmLoading, setVmLoading] = useState(false)
   const [vmError, setVmError] = useState(null)
+  const [platforms, setPlatforms] = useState([])
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -515,6 +519,11 @@ function SiteSettings({ site, onSaved, onDeleted }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
   const [showOffboard, setShowOffboard] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/vm-platforms').then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setPlatforms(data.platforms || []) }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     setConfig({ ...site })
@@ -683,7 +692,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       </Section>
 
       {/* VMs */}
-      <Section title={t('Monitored VMs')} description={t('QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Untick one to leave it out of update checks.')}>
+      <Section title={t('Monitored VMs')} description={t('QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Select a platform for appliances that manage their own updates, or use automatic detection. Untick a VM to leave it out of update checks.')}>
         <ContainerList
           items={vmList}
           selectedSet={vmMonitoredSet}
@@ -692,6 +701,33 @@ function SiteSettings({ site, onSaved, onDeleted }) {
           loading={vmLoading}
           error={vmError}
           type="vm"
+          renderSettings={item => {
+            const vmid = item.vmid
+            const setting = config.vmPlatforms?.[String(vmid)] || {}
+            const platform = platforms.find(p => p.id === setting.type)
+            return (
+              <div className="space-y-2 border-t border-border pt-3">
+                <label className="label" htmlFor={`vm-platform-${vmid}`}>{t('Update platform')}</label>
+                <select id={`vm-platform-${vmid}`} className="input" value={setting.type || 'auto'} onChange={e => {
+                  const type = e.target.value
+                  const next = { ...(config.vmPlatforms || {}) }
+                  if (type === 'auto') delete next[String(vmid)]
+                  else next[String(vmid)] = { type, updateUrl: setting.updateUrl || '' }
+                  update('vmPlatforms', next)
+                }}>
+                  <option value="auto">{t('Auto / standard Linux')}</option>
+                  {platforms.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+                {platform && (
+                  <div>
+                    <label className="label" htmlFor={`vm-url-${vmid}`}>{t('Update page URL (optional)')}</label>
+                    <input id={`vm-url-${vmid}`} className="input" type="url" placeholder={`https://${platform.id}.example.com${platform.updatePath || ''}`}
+                      value={setting.updateUrl || ''} onChange={e => update(`vmPlatforms.${vmid}.updateUrl`, e.target.value)} />
+                  </div>
+                )}
+              </div>
+            )
+          }}
         />
         {vmError && /sudo|terminal|password/i.test(vmError) && (
           <div className="mt-3 space-y-2">

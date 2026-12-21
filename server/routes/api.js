@@ -10,6 +10,7 @@ import {
 } from '../services/config.js'
 import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
+import { platformDescriptors, validatePlatformSettings, configuredPlatform } from '../services/vmPlatforms/index.js'
 import { getHistory, getEntry } from '../services/history.js'
 import { isKeepDays, MAX_KEEP_DAYS, hasSnapshot, listSnapshots } from '../services/snapshots.js'
 import { offboardScript } from '../services/offboard.js'
@@ -122,6 +123,8 @@ router.get('/config/status', (req, res) => {
   res.json({ configured: isConfigured() })
 })
 
+router.get('/vm-platforms', (req, res) => res.json({ platforms: platformDescriptors() }))
+
 // ─── Sites ────────────────────────────────────────────────────────────────────
 
 router.get('/sites', (req, res) => {
@@ -144,6 +147,7 @@ router.patch('/sites/:id', async (req, res) => {
       if (incoming.monitoredLXC !== undefined) incoming.monitoredLXC = toVmidList(incoming.monitoredLXC)
       if (incoming.monitoredVMs !== undefined) incoming.monitoredVMs = toVmidList(incoming.monitoredVMs)
       if (incoming.snapshotTargets !== undefined) incoming.snapshotTargets = toVmidList(incoming.snapshotTargets)
+      if (incoming.vmPlatforms !== undefined) incoming.vmPlatforms = validatePlatformSettings(incoming.vmPlatforms)
     } catch (e) { return res.status(400).json({ error: e.message }) }
     if (incoming.snapshotKeepDays !== undefined && !isKeepDays(incoming.snapshotKeepDays)) {
       return res.status(400).json({ error: `Snapshots are kept for 1 to ${MAX_KEEP_DAYS} days` })
@@ -464,6 +468,10 @@ router.post('/sites/:id/update', async (req, res) => {
   } catch (e) { return res.status(400).json({ error: e.message }) }
   const site = getSite(req.params.id)
   if (!site) return res.status(404).json({ error: 'Site not found' })
+  if (target === 'vm' && (configuredPlatform(site, vmid) ||
+      site.lastCheck?.vms?.some(v => v.vmid === vmid && v.platformUpdate))) {
+    return res.status(409).json({ error: 'This VM is managed through its platform update page.' })
+  }
   if (isBusy(site.id, target, vmid)) return res.status(409).json({ error: 'Another job is running on it' })
 
   let targetLabel = target === 'node' ? 'Proxmox Node' : `${target.toUpperCase()}-${vmid}`

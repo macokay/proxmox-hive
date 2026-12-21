@@ -7,7 +7,7 @@ const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 a
 
 export async function fakeProxmox() {
   const commands = []
-  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null, custom: {}, helper: {} })
+  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, vmPlatforms: {}, noSnapshot: [], onSnapshot: null, custom: {}, helper: {} })
   const state = fresh()
 
   async function reply(cmd) {
@@ -42,7 +42,15 @@ export async function fakeProxmox() {
     if (/qm config/.test(cmd)) return { out: 'ostype: l26\n' }
     if (/get-osinfo/.test(cmd)) return { out: '{"id":"debian"}' }
     if (/qm guest exec/.test(cmd)) {
-      return { out: JSON.stringify({ exitcode: fail.vmApt ? 100 : 0, exited: 1, 'out-data': packageList(state.vmPackages) }) }
+      const id = cmd.match(/qm guest exec (\d+)/)?.[1]
+      const platform = state.vmPlatforms[id]
+      const result = (exitcode, output = '') => ({ out: JSON.stringify({ exitcode, exited: 1, 'out-data': output }) })
+      if (cmd.includes('test -x /usr/bin/ha')) return result(platform?.type === 'homeassistant' ? 0 : 1)
+      if (cmd.includes('command -v midclt')) return result(platform ? 0 : 1)
+      if (cmd.includes('midclt call system.version')) return result(0, JSON.stringify(platform?.version || '25.10.3'))
+      if (cmd.includes('midclt call update.status')) return platform?.fail
+        ? result(1) : result(0, JSON.stringify({ code: 'NORMAL', status: { new_version: platform?.next ? { version: platform.next } : null } }))
+      return result(fail.vmApt ? 100 : 0, packageList(state.vmPackages))
     }
 
     const ct = Number(cmd.match(/pct exec (\d+)/)?.[1])
