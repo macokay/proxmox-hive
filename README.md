@@ -68,7 +68,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/macokay/proxmox-hive/mai
 
 When run on a Proxmox node the script prompts you to choose between:
 
-- **New LXC container** — creates a dedicated Debian 12 container, upgrades it, installs Docker and Proxmox Hive inside it, and configures console auto-login. Recommended.
+- **New LXC container** — creates a dedicated Debian 12 container, upgrades it, installs Docker and Proxmox Hive inside it, and configures console auto-login. The console shows the IP address and the web address with port. Recommended.
 - **This machine** — installs Docker and Proxmox Hive directly on the node.
 
 When run on any other Debian/Ubuntu host (e.g. an existing LXC or VM) it installs directly without prompting.

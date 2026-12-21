@@ -155,13 +155,40 @@ get_template() {
 }
 
 get_storage() {
-  # Pick first storage that supports rootdir content
-  pvesh get /nodes/localhost/storage --output-format json 2>/dev/null \
-    | grep -o '"storage":"[^"]*",".*?"content":"[^"]*rootdir[^"]*"' \
-    | head -1 \
-    | grep -o '"storage":"[^"]*"' \
-    | cut -d'"' -f4 \
-    || echo "local-lvm"
+  # Active storages that can hold a container disk. The Proxmox default wins,
+  # otherwise the first one.
+  { pvesm status --content rootdir 2>/dev/null || true; } | awk '
+    NR > 1 && $3 == "active" {
+      if (first == "") first = $1
+      if ($1 == "local-lvm" || $1 == "local-zfs") preferred = $1
+    }
+    END { print (preferred != "" ? preferred : first) }'
+}
+
+# ─── Welcome screen ──────────────────────────────────────────────────────────
+# Only for the container this script creates. The address and port are read at
+# every login, so a new DHCP lease or an edited compose file shows up by itself.
+install_banner() {
+  local ctid="$1" banner
+  banner=$(mktemp)
+  cat > "$banner" <<'EOF'
+case $- in *i*) ;; *) return ;; esac
+[ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && [ -t 1 ] && printf '\033[3J\033[H\033[2J'
+_ip=$(ip -4 route get 1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
+_port=$(sed -n 's/.*"\([0-9]*\):3000".*/\1/p' /opt/proxmox-hive/docker-compose.yml 2>/dev/null | head -1)
+_os=$(. /etc/os-release && echo "$NAME - Version: $VERSION_ID")
+printf '\n\033[1;33mProxmox Hive LXC Container\033[m\n'
+printf '  🌐  \033[33mProvided by: \033[1;92mmacokay \033[33m| GitHub: \033[1;92mhttps://github.com/macokay/proxmox-hive\033[m\n\n'
+printf '  🖥️  \033[33mOS: \033[1;92m%s\033[m\n' "$_os"
+printf '  🏠  \033[33mHostname: \033[1;92m%s\033[m\n' "$(uname -n)"
+printf '  💡  \033[33mIP Address: \033[1;92m%s\033[m\n' "$_ip"
+printf '  🔗  \033[33mWeb UI: \033[1;92mhttp://%s:%s\033[m\n\n' "$_ip" "${_port:-3000}"
+unset _ip _port _os
+EOF
+  pct push "$ctid" "$banner" /etc/profile.d/00_proxmox-hive.sh --perms 644
+  rm -f "$banner"
+  pct exec "$ctid" -- bash -c \
+    ": > /etc/motd; chmod -x /etc/update-motd.d/* 2>/dev/null; touch /root/.hushlogin"
 }
 
 create_lxc() {
@@ -173,6 +200,7 @@ create_lxc() {
 
   local storage
   storage=$(get_storage)
+  [[ -z "$storage" ]] && msg_error "No active storage accepts container disks"
 
   msg_info "Creating LXC container ${ctid} (${LXC_CORES} cores, ${LXC_RAM}MB RAM, ${LXC_DISK}GB)"
   pct create "$ctid" "local:vztmpl/${template}" \
@@ -221,6 +249,10 @@ EOF
   msg_info "Installing Proxmox Hive inside LXC ${ctid}"
   pct exec "$ctid" -- bash -c \
     "export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 && bash <(curl -fsSL https://raw.githubusercontent.com/macokay/proxmox-hive/main/install.sh)"
+
+  msg_info "Adding the welcome screen"
+  install_banner "$ctid"
+  msg_ok "Welcome screen added"
 
   msg_info "Setting Proxmox tag and notes for CT ${ctid}"
   pct set "$ctid" --tags "mac-o-kay"
