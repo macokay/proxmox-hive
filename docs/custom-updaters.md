@@ -17,6 +17,11 @@ example the Community Scripts slug) to replace its updater.
 
 ## Protocol
 
+Optional `currentDisplayVersion` and `newDisplayVersion` strings provide
+human-readable labels. Hive keeps `currentVersion` and `newVersion` for
+verification. Set `rebuild: true` to indicate a new build of the same version.
+Without display labels, Hive shows the original version values.
+
 - `example-app --check` must be read-only and finish within 25 seconds.
   Print one JSON object to stdout and diagnostics to stderr. Return exit code
   zero for a valid response, including an explicit `unknown` result.

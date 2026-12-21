@@ -163,7 +163,8 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
                 }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
                 <span className="font-mono text-white/80 flex-1 text-left min-w-0 truncate" title={pkg.name}>{pkg.displayName || pkg.name}</span>
                 <AppBadge appType={pkg.appType} />
-                <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
+                {pkg.rebuild && <span className="text-[9px] text-warning shrink-0">New build</span>}
+                <span className="text-muted shrink-0 max-w-[120px] truncate" title={pkg.newDisplayVersion || pkg.newVersion}>{pkg.newDisplayVersion || pkg.newVersion}</span>
               </button>
               {pkg.releaseNotes && <button className="text-[10px] text-accent border border-border rounded px-1.5 py-1 shrink-0"
                 onClick={() => setNotesApp(pkg)} title="Release notes">Notes</button>}
@@ -177,7 +178,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
               <div className="flex items-center gap-2">
                 <span className="font-mono text-white/80 flex-1 min-w-0 truncate">{pkg.displayName || pkg.name}</span>
                 <span className="text-muted">{pkg.status === 'managed' ? 'APT' : 'Manual'}</span>
-                <span className="text-muted">{pkg.currentVersion}</span>
+                <span className="text-muted">{pkg.currentDisplayVersion || pkg.currentVersion}</span>
               </div>
               <div className="text-[10px] text-muted mt-1">{pkg.reason}</div>
             </div>

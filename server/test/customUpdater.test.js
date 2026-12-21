@@ -69,3 +69,19 @@ describe('optional custom release notes', () => {
     assert.equal(customReleaseNotes({ type: 'github', repo: '../x' }), undefined)
   })
 })
+
+describe('custom display versions', () => {
+  it('preserves internal versions and accepts optional display labels', () => {
+    const row = parseCustomCheck(response([{ ...pending, currentVersion: 'sha256:old',
+      newVersion: 'sha256:new', currentDisplayVersion: '2.3.3', newDisplayVersion: '2.3.4', rebuild: true }]))[0]
+    assert.equal(row.currentVersion, 'sha256:old')
+    assert.equal(row.newVersion, 'sha256:new')
+    assert.equal(row.currentDisplayVersion, '2.3.3')
+    assert.equal(row.newDisplayVersion, '2.3.4')
+    assert.equal(row.rebuild, true)
+  })
+  it('ignores invalid display labels', () => {
+    const row = parseCustomCheck(response([{ ...pending, newDisplayVersion: 'bad\nlabel' }]))[0]
+    assert.equal(row.newDisplayVersion, undefined)
+  })
+})

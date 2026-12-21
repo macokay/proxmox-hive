@@ -22,7 +22,7 @@ export default function ReleaseNotesDialog({ app, onClose }) {
     const controller = new AbortController()
     fetch('/api/release-notes', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repo: notes.repo, from: app.currentVersion, to: app.newVersion, tagPrefix: notes.tagPrefix || '' }),
+      body: JSON.stringify({ repo: notes.repo, from: app.currentDisplayVersion || app.currentVersion, to: app.newDisplayVersion || app.newVersion, tagPrefix: notes.tagPrefix || '' }),
       signal: controller.signal
     }).then(async response => {
       const result = await response.json()
@@ -36,7 +36,7 @@ export default function ReleaseNotesDialog({ app, onClose }) {
     <header className="rn-header">
       <div>
         <h2 id="rn-title">Release notes · {app.displayName || app.name}</h2>
-        <p className="rn-version">{app.currentVersion} → {app.newVersion}</p>
+        <p className="rn-version">{app.currentDisplayVersion || app.currentVersion} → {app.newDisplayVersion || app.newVersion}</p>
       </div>
       <button className="rn-close" onClick={onClose} aria-label="Close">✕</button>
     </header>

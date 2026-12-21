@@ -38,6 +38,9 @@ export function parseCustomCheck(output) {
       name: `custom:${item.id}`, id: item.id, displayName: text(item.name) ? item.name : item.id,
       currentVersion: text(item.currentVersion) ? item.currentVersion : 'unknown',
       newVersion: text(item.newVersion) ? item.newVersion : 'unknown',
+      ...(text(item.currentDisplayVersion) ? { currentDisplayVersion: item.currentDisplayVersion } : {}),
+      ...(text(item.newDisplayVersion) ? { newDisplayVersion: item.newDisplayVersion } : {}),
+      ...(item.rebuild === true ? { rebuild: true } : {}),
       status: item.status, ...(text(item.reason) ? { reason: item.reason } : {}),
       source: 'app-api', appType: 'custom', ...(customReleaseNotes(item.releaseNotes) ? { releaseNotes: customReleaseNotes(item.releaseNotes) } : {}),
     }
