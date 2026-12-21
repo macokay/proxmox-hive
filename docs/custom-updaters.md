@@ -1,5 +1,9 @@
 # Custom LXC updaters
 
+> **Experimental.** The custom updater protocol can change in any release,
+> including in ways that need changes to your adapter. Do not depend on it
+> staying as it is. A redesign is planned.
+
 Hive supports an optional, local adapter at `/etc/proxmox-hive/hive-update` in
 each LXC. Install one only when you trust the adapter and everything it calls.
 Hive runs it as root during checks and updates. It takes precedence over

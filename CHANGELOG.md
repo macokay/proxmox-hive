@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Changed
+- The custom updater documentation now says the protocol is experimental and can change in any release.
+
 ## [1.0.40.2] - 2026-12-20
 
 ### Fixed
