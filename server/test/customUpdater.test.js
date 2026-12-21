@@ -1,8 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { CUSTOM_UPDATER, parseCustomCheck, trustedUpdaterStat, detectCustomUpdates, customApplyCommand, confirmedCustomUpdate } from '../services/customUpdater.js'
+import { CUSTOM_UPDATERS, parseCustomCheck, detectCustomUpdates, customApplyCommand, confirmedCustomUpdate } from '../services/customUpdater.js'
 
-const stat = '0 755 directory\n0 755 directory\n0 755 regular file\n'
 const pending = { id: 'amule', name: 'aMule', currentVersion: '2.3.3', newVersion: '2.3.4', status: 'pending' }
 const response = updates => JSON.stringify({ schema: 1, updates })
 
@@ -20,18 +19,10 @@ describe('custom updater protocol', () => {
       response([{ ...pending, id: 'a;id' }]), response([{ ...pending, newVersion: pending.currentVersion }]),
       response([{ ...pending, status: 'current' }])]) assert.throws(() => parseCustomCheck(data))
     assert.throws(() => customApplyCommand('amule;id'))
-    assert.equal(customApplyCommand('amule'), CUSTOM_UPDATER + ' --apply amule')
+    assert.equal(customApplyCommand('amule'), CUSTOM_UPDATERS + '/amule --apply')
   })
-  it('accepts only root-owned non-writable directories and executable files', () => {
-    assert.equal(trustedUpdaterStat(stat), true)
-    for (const bad of [stat.replace('0 755 directory', '1000 755 directory'),
-      stat.replace('0 755 directory', '0 775 directory'),
-      stat.replace('regular file', 'symbolic link'), stat.replace('755 regular', '644 regular')]) {
-      assert.equal(trustedUpdaterStat(bad), false)
-    }
-  })
-  it('does not execute anything when no adapter is installed or permissions are unsafe', async () => {
-    for (const out of ['absent\n', stat.replace('0 755 directory', '0 777 directory')]) {
+  it('does not execute anything when no directory exists or permissions are unsafe', async () => {
+    for (const out of ['absent\n', '0 777 directory\n'.repeat(2)]) {
       const calls = []
       const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {
         calls.push(cmd); return { code: 0, stdout: out }
@@ -41,18 +32,31 @@ describe('custom updater protocol', () => {
       else assert.equal(result.statuses[0].status, 'unknown')
     }
   })
-  it('checks without applying and reports errors honestly', async () => {
+  it('checks individual trusted files and isolates failures', async () => {
     const calls = []
     const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {
       calls.push(cmd)
-      return { code: 0, stdout: calls.length === 1 ? stat : response([pending]) }
+      if (cmd.includes('-- /etc /etc/proxmox-hive')) return { code: 0, stdout: '0 755 directory\n'.repeat(2) }
+      if (cmd.includes('for f in')) return { code: 0, stdout: 'amule\nother\nBAD;id\n' }
+      if (cmd.includes('stat -c')) return { code: 0, stdout: cmd.endsWith('/amule') ? '0 755 regular file' : '1000 755 regular file' }
+      return { code: 0, stdout: response([pending]) }
     })
     assert.equal(result.updates.length, 1)
-    assert.equal(calls[1], 'timeout -k 2s 25s ' + CUSTOM_UPDATER + ' --check')
-    assert.ok(!calls.some(cmd => cmd.includes('--apply')))
-    const failed = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) =>
-      cmd.startsWith('timeout') ? { code: 124, stdout: '' } : { code: 0, stdout: stat })
-    assert.equal(failed.statuses[0].status, 'unknown')
+    assert.ok(calls.some(c => c.startsWith('env LC_ALL=C stat -c')), 'stat must run through env under pct exec')
+    assert.equal(result.statuses[1].status, 'unknown')
+    assert.equal(calls.filter(c => c.startsWith('timeout')).length, 1)
+    assert.ok(!calls.some(c => c.includes('--apply') || c.includes('BAD;id')))
+  })
+  it('rejects mismatched IDs and reports failed checks', async () => {
+    for (const check of [{ code: 124, stdout: '' }, { code: 0, stdout: response([{ ...pending, id: 'other' }]) }]) {
+      const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {
+        if (cmd.includes('-- /etc /etc/proxmox-hive')) return { code: 0, stdout: '0 755 directory\n'.repeat(2) }
+        if (cmd.includes('for f in')) return { code: 0, stdout: 'amule\n' }
+        if (cmd.includes('stat -c')) return { code: 0, stdout: '0 755 regular file' }
+        return check
+      })
+      assert.equal(result.statuses[0].status, 'unknown')
+    }
   })
 })
 

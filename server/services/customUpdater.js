@@ -1,4 +1,4 @@
-export const CUSTOM_UPDATER = '/etc/proxmox-hive/hive-update'
+export const CUSTOM_UPDATERS = '/etc/proxmox-hive'
 const ID = /^[a-z0-9][a-z0-9._-]{0,62}$/
 const text = value => typeof value === 'string' && value.length > 0 && value.length <= 128 && !/[\x00-\x1f\x7f]/.test(value)
 
@@ -44,35 +44,49 @@ export function parseCustomCheck(output) {
   })
 }
 
-export function trustedUpdaterStat(output) {
-  const lines = output.trim().split('\n')
-  if (lines.length !== 3) return false
-  return lines.every((line, i) => {
-    const m = line.match(/^(\d+) ([0-7]{3,4}) (.+)$/)
-    if (!m || m[1] !== '0') return false
-    const mode = parseInt(m[2], 8)
-    return !(mode & 0o022) && (i < 2 ? m[3] === 'directory' : m[3] === 'regular file' && Boolean(mode & 0o111))
-  })
+// Discover only files in the fixed, trusted directory. Validate names before
+// constructing any command, and re-check permissions before every invocation.
+export function customApplyCommand(id) {
+  if (typeof id !== 'string' || !ID.test(id)) throw new Error('Invalid custom update ID.')
+  return `${CUSTOM_UPDATERS}/${id} --apply`
 }
 
 export async function detectCustomUpdates(ssh, vmid, execute) {
-  const probe = await execute(ssh, vmid, `sh -c 'if [ -e ${CUSTOM_UPDATER} ] || [ -L ${CUSTOM_UPDATER} ]; then LC_ALL=C stat -c "%u %a %F" -- /etc /etc/proxmox-hive ${CUSTOM_UPDATER}; else echo absent; fi'`)
-  if (probe.code === 0 && probe.stdout.trim() === 'absent') return null
-  const unknown = reason => ({ updates: [], statuses: [{ name: 'custom-updater', displayName: 'Custom updater', status: 'unknown', reason, source: 'app-api', appType: 'custom' }] })
-  if (probe.code !== 0 || !trustedUpdaterStat(probe.stdout)) return unknown('Custom updater must be a root-owned executable regular file in root-owned, non-writable directories.')
-  const result = await execute(ssh, vmid, `timeout -k 2s 25s ${CUSTOM_UPDATER} --check`)
-  if (result.code !== 0) return unknown(`Custom updater check exited with code ${result.code}.`)
-  try {
-    const statuses = parseCustomCheck(result.stdout)
-    return { updates: statuses.filter(item => item.status === 'pending'), statuses }
-  } catch (error) {
-    return unknown(error.message)
-  }
-}
+  const unknown = (reason, id = 'updater') => ({
+    name: `custom:${id}`, id, displayName: id, currentVersion: 'unknown',
+    newVersion: 'unknown', status: 'unknown', reason, source: 'app-api', appType: 'custom'
+  })
+  const directory = await execute(ssh, vmid, `sh -c 'if [ -e ${CUSTOM_UPDATERS} ] || [ -L ${CUSTOM_UPDATERS} ]; then LC_ALL=C stat -c "%u %a %F" -- /etc ${CUSTOM_UPDATERS}; else echo absent; fi'`)
+  if (directory.code === 0 && directory.stdout.trim() === 'absent') return null
+  const dirs = directory.stdout.trim().split('\n')
+  if (directory.code !== 0 || dirs.length !== 2 || !dirs.every(line => {
+    const m = line.match(/^(\d+) ([0-7]{3,4}) directory$/)
+    return m && m[1] === '0' && !(parseInt(m[2], 8) & 0o022)
+  })) return { updates: [], statuses: [unknown('Custom updater directory must be root-owned and protected from writes by others.')] }
 
-export function customApplyCommand(id) {
-  if (typeof id !== 'string' || !ID.test(id)) throw new Error('Invalid custom update ID.')
-  return `${CUSTOM_UPDATER} --apply ${id}`
+  const listing = await execute(ssh, vmid, `sh -c 'for f in ${CUSTOM_UPDATERS}/* ${CUSTOM_UPDATERS}/.[!.]* ${CUSTOM_UPDATERS}/..?*; do if [ -e "$f" ] || [ -L "$f" ]; then printf "%s\n" "${'$'}{f##*/}"; fi; done; true'`)
+  if (listing.code !== 0) return { updates: [], statuses: [unknown('Could not list custom updaters.')] }
+  const names = listing.stdout.split('\n').filter(Boolean)
+  if (names.length > 32) return { updates: [], statuses: [unknown('Too many custom updaters (maximum 32).')] }
+  const statuses = []
+  for (const id of names) {
+    if (!ID.test(id) || id === 'hive-update') continue
+    const path = `${CUSTOM_UPDATERS}/${id}`
+    const stat = await execute(ssh, vmid, `env LC_ALL=C stat -c "%u %a %F" -- ${path}`)
+    const m = stat.stdout.trim().match(/^(\d+) ([0-7]{3,4}) regular file$/)
+    if (stat.code !== 0 || !m || m[1] !== '0' || (parseInt(m[2], 8) & 0o022) || !(parseInt(m[2], 8) & 0o111)) {
+      statuses.push(unknown('Updater must be a root-owned executable regular file, protected from writes by others.', id))
+      continue
+    }
+    const result = await execute(ssh, vmid, `timeout -k 2s 25s ${path} --check`)
+    if (result.code !== 0) { statuses.push(unknown(`Custom updater check exited with code ${result.code}.`, id)); continue }
+    try {
+      const rows = parseCustomCheck(result.stdout)
+      if (rows.length !== 1 || rows[0].id !== id) throw new Error('Updater must return exactly one entry matching its filename.')
+      statuses.push(rows[0])
+    } catch (error) { statuses.push(unknown(error.message, id)) }
+  }
+  return { updates: statuses.filter(item => item.status === 'pending'), statuses }
 }
 
 export function confirmedCustomUpdate(result, requested) {

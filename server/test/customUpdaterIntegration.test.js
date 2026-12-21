@@ -21,7 +21,7 @@ describe('custom LXC adapter integration', () => {
     proxmox.commands.length = 0
     const result = await hive.update({ target: 'lxc', vmid: 101, packages: ['custom:amule'] })
     assert.equal(result.success, true)
-    assert.ok(proxmox.commands.some(c => c.includes('hive-update --apply amule')))
+    assert.ok(proxmox.commands.some(c => c.includes('proxmox-hive/amule --apply')))
     assert.ok(!proxmox.commands.some(c => /apt-get (install|dist-upgrade)/.test(c)))
     assert.equal(proxmox.state.custom[101].currentVersion, '2.3.4')
   })
@@ -52,4 +52,20 @@ describe('custom LXC adapter integration', () => {
     assert.equal(result.success, true)
     assert.ok(!proxmox.commands.some(c => /apk (upgrade|add)/.test(c)))
   })
+})
+
+it('applies one updater without changing another app in the same container', async () => {
+  proxmox.reset()
+  proxmox.state.cts = [101]
+  proxmox.state.custom[101] = [
+    { id: 'one', name: 'One', currentVersion: '1', newVersion: '2', status: 'pending' },
+    { id: 'two', name: 'Two', currentVersion: '3', newVersion: '4', status: 'pending' },
+  ]
+  hive.writeSite(proxmox.port, { monitoredLXC: [101] })
+  const check = await hive.check()
+  assert.equal(check.lxc[0].appUpdates.length, 2)
+  const result = await hive.update({ target: 'lxc', vmid: 101, packages: ['custom:one'] })
+  assert.equal(result.success, true)
+  assert.equal(proxmox.state.custom[101][0].currentVersion, '2')
+  assert.equal(proxmox.state.custom[101][1].currentVersion, '3')
 })
