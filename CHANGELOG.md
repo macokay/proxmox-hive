@@ -8,6 +8,7 @@ All notable changes to Proxmox Hive are documented here.
 - The console of a new container created by `install.sh` shows the OS, hostname, IP address and the web address with port.
 
 ### Fixed
+- The page declares its language as English. It said Danish, so browsers offered to translate the English interface.
 - `install.sh` picks a storage that exists. It always chose `local-lvm`, so creating the container failed on hosts without it.
 
 ### Changed
