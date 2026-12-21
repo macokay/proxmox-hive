@@ -178,7 +178,7 @@ _ip=$(ip -4 route get 1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | hea
 _port=$(sed -n 's/.*"\([0-9]*\):3000".*/\1/p' /opt/proxmox-hive/docker-compose.yml 2>/dev/null | head -1)
 _os=$(. /etc/os-release && echo "$NAME - Version: $VERSION_ID")
 printf '\n\033[1;33mProxmox Hive LXC Container\033[m\n'
-printf '  🌐  \033[33mProvided by: \033[1;92mmacokay \033[33m| GitHub: \033[1;92mhttps://github.com/macokay/proxmox-hive\033[m\n\n'
+printf '  🌐  \033[33mProvided by: \033[1;92mMac O Kay \033[33m| GitHub: \033[1;92mhttps://github.com/macokay/proxmox-hive\033[m\n\n'
 printf '  🖥️  \033[33mOS: \033[1;92m%s\033[m\n' "$_os"
 printf '  🏠  \033[33mHostname: \033[1;92m%s\033[m\n' "$(uname -n)"
 printf '  💡  \033[33mIP Address: \033[1;92m%s\033[m\n' "$_ip"
