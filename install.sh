@@ -246,22 +246,6 @@ EOF
     "systemctl daemon-reload && systemctl restart 'container-getty@1'" >/dev/null
   msg_ok "Console auto-login enabled"
 
-  msg_info "Configuring console login banner"
-  local _banner
-  _banner=$(mktemp)
-  cat > "$_banner" << 'EOF'
-echo -e ""
-echo -e "\033[1mProxmox Hive LXC Container\033[m"
-echo -e "    🌐  \033[m\033[33m Provided by: \033[1;92mMac O Kay \033[33m| GitHub: \033[1;92mhttps://github.com/macokay/proxmox-hive\033[m"
-echo ""
-echo -e "    🖥️  \033[m\033[33m OS: \033[1;92m$(grep ^NAME /etc/os-release | cut -d= -f2 | tr -d '"') - Version: $(grep ^VERSION_ID /etc/os-release | cut -d= -f2 | tr -d '"')\033[m"
-echo -e "    🏠  \033[m\033[33m Hostname: \033[1;92m$(hostname)\033[m"
-echo -e "    💡  \033[m\033[33m IP Address: \033[1;92m$(hostname -I | awk '{print $1}')\033[m"
-EOF
-  pct push "$ctid" "$_banner" /etc/profile.d/00_lxc-details.sh --perms 0644
-  rm -f "$_banner"
-  msg_ok "Console login banner set"
-
   msg_info "Installing Proxmox Hive inside LXC ${ctid}"
   pct exec "$ctid" -- bash -c \
     "export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 && bash <(curl -fsSL https://raw.githubusercontent.com/macokay/proxmox-hive/main/install.sh)"
