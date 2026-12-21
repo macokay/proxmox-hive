@@ -88,7 +88,7 @@ const notCheckedText = n => `${n} app${n !== 1 ? 's' : ''} could not be checked`
 function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) {
   const [selected, setSelected] = useState(() => {
     const s = new Set()
-    if ((nodeData?.updates || 0) > 0) s.add('node')
+    if (updateNames(nodeData?.packages || []).length) s.add('node')
     lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
     vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent) s.add(`vm-${v.vmid}`) })
     return s
@@ -108,7 +108,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
     setKeptBackWarning(false)
     const keys = new Set()
     if (mode !== 'none') {
-      if ((nodeData?.updates || 0) > 0) keys.add('node')
+      if (updateNames(nodeData?.packages || [], [], full).length) keys.add('node')
       lxcData.forEach(l => {
         if (l.running && updateNames(l.packages, l.appUpdates, full).length) keys.add(`lxc-${l.vmid}`)
       })
@@ -119,7 +119,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
     setSelected(keys)
   }
 
-  const selectedKeptBackCount = lxcData
+  const selectedKeptBackCount = (selected.has('node') && includeFull ? (nodeData?.packages || []).filter(p => p.keptBack).length : 0) + lxcData
     .filter(l => selected.has(`lxc-${l.vmid}`))
     .reduce((a, l) => a + (includeFull ? (l.packages || []).filter(p => p.keptBack).length : 0), 0)
 
@@ -130,7 +130,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
     }
     setRunning(true)
     const targets = []
-    if (selected.has('node') && (nodeData?.updates || 0) > 0) targets.push({ type: 'node', vmid: null, label: 'Proxmox Node' })
+    if (selected.has('node') && (nodeData?.updates || 0) > 0) targets.push({ type: 'node', vmid: null, label: 'Proxmox Node', packages: includeFull || !(nodeData.packages || []).some(p => p.keptBack) ? null : updateNames(nodeData.packages) })
     lxcData.forEach(l => {
       const key = `lxc-${l.vmid}`
       if (selected.has(key) && ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running)
@@ -147,7 +147,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
   }
 
   const totalSelected = [...selected].reduce((acc, id) => {
-    if (id === 'node') return acc + (nodeData?.updates || 0)
+    if (id === 'node') return acc + updateNames(nodeData?.packages || [], [], includeFull).length
     if (id.startsWith('lxc-')) {
       const vmid = Number(id.slice(4))
       const l = lxcData.find(x => x.vmid === vmid)
@@ -162,7 +162,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
   }, 0)
 
   const allItems = [
-    ...(nodeData?.updates > 0 ? [{ key: 'node', icon: 'proxmox', name: 'Proxmox Node', count: nodeData.updates }] : []),
+    ...(nodeData?.updates > 0 ? [{ key: 'node', icon: 'proxmox', name: 'Proxmox Node', count: updateNames(nodeData.packages || [], [], includeFull).length, disabled: !includeFull && !updateNames(nodeData.packages || []).length }] : []),
     ...lxcData.filter(l => ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0).map(l => ({
       key: `lxc-${l.vmid}`, icon: 'lxc', name: l.name, count: updateNames(l.packages, l.appUpdates, includeFull).length,
       disabled: !l.running || (!includeFull && !updateNames(l.packages, l.appUpdates).length)
@@ -183,8 +183,8 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
           <button onClick={onClose} className="text-muted hover:text-white text-sm transition-colors">✕</button>
         </div>
         <div className="px-5 pt-4 flex flex-wrap gap-3 text-xs text-accent">
-          <button onClick={() => selectMode('all')}>Select All</button>
-          <button onClick={() => selectMode('standard')}>Select Standard Updates</button>
+          <button onClick={() => selectMode('all')}>All</button>
+          <button onClick={() => selectMode('standard')}>Standard</button>
           <button onClick={() => selectMode('none')}>None</button>
         </div>
         <div className="p-4 space-y-2 max-h-80 overflow-y-auto">

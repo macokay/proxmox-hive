@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateNames, standardLxcSelection, sameSelection } from '../src/utils/updateSelection.js'
+import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel } from '../src/utils/updateSelection.js'
 
 const packages = [{ name: 'curl' }, { name: 'kernel', keptBack: true }]
 const apps = [{ name: 'custom:app' }]
@@ -22,4 +22,10 @@ test('a held-only selection remains empty instead of requesting all', () => {
 test('selection equality is independent of order', () => {
   assert.equal(sameSelection(new Set(['a', 'b']), new Set(['b', 'a'])), true)
   assert.equal(sameSelection(new Set(['a']), new Set(['b'])), false)
+})
+
+test('update labels distinguish all, partial and empty selections', () => {
+  assert.equal(updateButtonLabel(3, 3), '↑ Update all')
+  assert.equal(updateButtonLabel(2, 3), '↑ Update selected')
+  assert.equal(updateButtonLabel(0, 3), '↑ Update selected')
 })

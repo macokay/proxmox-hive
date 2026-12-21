@@ -17,3 +17,7 @@ export function standardLxcSelection(lxc) {
 export function sameSelection(a, b) {
   return a.size === b.size && [...a].every(name => b.has(name))
 }
+
+export function updateButtonLabel(selectedCount, totalCount) {
+  return selectedCount === totalCount ? '↑ Update all' : '↑ Update selected'
+}

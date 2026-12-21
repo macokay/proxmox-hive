@@ -497,7 +497,18 @@ export async function runCheck(siteId) {
     await siteExec(site, aptUpdateCmd(site))
     const { stdout: nodeOut, code: nodeCode } = await siteExec(site, 'apt list --upgradable 2>/dev/null')
     if (nodeCode !== 0) listFailures.push(`Could not list the node's updates (exit ${nodeCode})`)
-    const nodePackages = parseAptOutput(nodeOut)
+    let nodePackages = parseAptOutput(nodeOut)
+    try {
+      const { stdout: dryRun, code } = await siteExec(site, 'LC_ALL=C apt-get -s upgrade 2>/dev/null')
+      if (code === 0) {
+        const held = parseKeptBack(dryRun)
+        nodePackages = nodePackages.map(p => held.has(p.name) ? { ...p, keptBack: true } : p)
+      } else {
+        listFailures.push('Could not classify the node packages for standard updates')
+      }
+    } catch {
+      listFailures.push('Could not classify the node packages for standard updates')
+    }
     results.node = { updates: nodePackages.length, packages: nodePackages }
 
     // ── LXC containers ──
@@ -547,7 +558,7 @@ export async function runCheck(siteId) {
         // Detect kept-back packages (require full-upgrade)
         let keptBackNames = new Set()
         if (pm === 'apt') try {
-          const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'apt-get -s upgrade 2>/dev/null || true'))
+          const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'LC_ALL=C apt-get -s upgrade 2>/dev/null || true'))
           keptBackNames = parseKeptBack(dryRun)
         } catch { }
 
