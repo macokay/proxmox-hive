@@ -4,8 +4,17 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.41.0] - 2026-12-21
+
 ### Added
-- A new Hive container now shows a login banner in the Proxmox console with the app name, OS, hostname and IP address, like other community-script containers
+- The console of a new container created by `install.sh` shows the OS, hostname, IP address and the web address with port.
+
+### Fixed
+- The page declares its language as English. It said Danish, so browsers offered to translate the English interface. Thanks to @hectorzin for reporting it (#78).
+- `install.sh` picks a storage that exists. It always chose `local-lvm`, so creating the container failed on hosts without it.
+
+### Changed
+- The custom updater documentation now says the protocol is experimental and can change in any release.
 
 ## [1.0.40.2] - 2026-12-20
 
