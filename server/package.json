@@ -1,6 +1,6 @@
 {
   "name": "proxmox-hive-server",
-  "version": "1.0.40.2",
+  "version": "1.0.41.0",
   "type": "module",
   "scripts": {
     "start": "node server.js",
