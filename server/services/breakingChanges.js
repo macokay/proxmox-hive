@@ -29,13 +29,20 @@ export function hasBreakingChanges(body = '') {
 }
 
 export async function annotateBreakingChanges(apps, loadNotes = getReleaseNotes) {
-  const candidates = apps.filter(app => {
+  const candidates = []
+  for (const app of apps) {
+    if (app.status === 'unknown') continue
     const notes = app.releaseNotes
-    return app.status !== 'unknown' && notes?.type === 'github' && validNotesRequest({
-      repo: notes.repo, from: app.currentDisplayVersion || app.currentVersion,
-      to: app.newDisplayVersion || app.newVersion, tagPrefix: notes.tagPrefix || ''
-    })
-  })
+    const request = {
+      repo: notes?.repo, from: app.currentDisplayVersion || app.currentVersion,
+      to: app.newDisplayVersion || app.newVersion, tagPrefix: notes?.tagPrefix || ''
+    }
+    if (notes?.type !== 'github' || !validNotesRequest(request)) {
+      app.changelogCheckUnavailable = true
+      continue
+    }
+    candidates.push(app)
+  }
   let cursor = 0
   let rateLimited = false
   async function worker() {

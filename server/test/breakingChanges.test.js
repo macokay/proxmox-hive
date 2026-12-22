@@ -24,4 +24,5 @@ test('checks only supported pending GitHub notes and preserves advisory failures
   assert.equal(b.changelogCheckUnavailable, true)
   assert.equal(c.breakingChanges, undefined)
   assert.equal(d.breakingChanges, undefined)
+  assert.equal(d.changelogCheckUnavailable, true)
 })
