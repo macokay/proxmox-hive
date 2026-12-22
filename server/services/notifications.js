@@ -29,6 +29,11 @@ function errorLines(errors = []) {
   return lines
 }
 
+const breakingNotice = data => {
+  const names = (data.breakingChanges || []).slice(0, 10).map(a => a.name)
+  return names.length ? 'Possible breaking changes: ' + names.join(', ') : ''
+}
+
 // Title and text for services that show plain notifications (Gotify, ntfy)
 function plainMessage(type, data) {
   const site = data.siteName || 'Proxmox'
@@ -39,7 +44,7 @@ function plainMessage(type, data) {
     for (const g of guests(data)) {
       if (g.updates > 0) lines.push(`${g.name} (${g.kind} ${g.vmid}): ${g.updates}`)
     }
-    return { title: `${site}: ${total} update${total !== 1 ? 's' : ''} available`, message: lines.join('\n') }
+    return { title: `${site}: ${total} update${total !== 1 ? 's' : ''} available`, message: [...lines, breakingNotice(data)].filter(Boolean).join('\n') }
   }
   if (type === 'check_failed') {
     return { title: `${site}: check failed`, message: errorLines(data.errors).join('\n'), failed: true }
@@ -72,7 +77,7 @@ function discordPayload(type, data) {
     guests(data).forEach(g => {
       if (g.updates > 0) fields.push({ name: `📦 ${g.name} (${g.kind} ${g.vmid})`, value: `${g.updates} package${g.updates !== 1 ? 's' : ''}`, inline: true })
     })
-    embeds.push({ title: `🔄 ${total} update${total !== 1 ? 's' : ''} available`, description: `**${data.siteName || 'Proxmox'}** has updates ready.`, color: 0x3b82f6, fields, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
+    embeds.push({ title: `🔄 ${total} update${total !== 1 ? 's' : ''} available`, description: [`**${data.siteName || 'Proxmox'}** has updates ready.`, breakingNotice(data)].filter(Boolean).join('\n'), color: 0x3b82f6, fields, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   } else if (type === 'update_complete') {
     embeds.push({ title: data.success ? '✅ Update complete' : '❌ Update failed', description: `**${data.siteName || ''}** — **${data.target}**`, color: data.success ? 0x10b981 : 0xef4444, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   } else if (type === 'check_failed') {
@@ -87,7 +92,7 @@ function slackPayload(type, data) {
   let text = ''
   if (type === 'updates_found') {
     const total = updateTotal(data)
-    text = `🔄 *${data.siteName || 'Proxmox'}*: ${total} update${total !== 1 ? 's' : ''} available`
+    text = [`🔄 *${data.siteName || 'Proxmox'}*: ${total} update${total !== 1 ? 's' : ''} available`, breakingNotice(data)].filter(Boolean).join('\n')
   } else if (type === 'update_complete') {
     text = `${data.success ? '✅' : '❌'} *${data.siteName || ''}* — ${data.target}: ${data.success ? 'updated successfully' : 'update failed'}`
   } else if (type === 'check_failed') {
@@ -102,7 +107,7 @@ function teamsPayload(type, data) {
   let text = ''
   if (type === 'updates_found') {
     const total = updateTotal(data)
-    text = `**${data.siteName || 'Proxmox'}**: ${total} update${total !== 1 ? 's' : ''} available`
+    text = [`**${data.siteName || 'Proxmox'}**: ${total} update${total !== 1 ? 's' : ''} available`, breakingNotice(data)].filter(Boolean).join('\n')
   } else if (type === 'update_complete') {
     text = `**${data.siteName || ''}** — ${data.target}: ${data.success ? 'updated successfully ✅' : 'update failed ❌'}`
   } else if (type === 'check_failed') {

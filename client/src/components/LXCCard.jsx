@@ -170,6 +170,17 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
             </div>
           ))}
 
+          {appUpdates.filter(pkg => pkg.breakingChanges?.length).map(pkg => (
+            <button key={pkg.name} onClick={() => setNotesApp(pkg)}
+              className="w-full text-left text-xs rounded-md border border-warning/30 bg-warning/10 text-warning px-2.5 py-2">
+              ⚠ {pkg.displayName || pkg.name}: possible breaking changes · Review notes
+            </button>
+          ))}
+          {appUpdates.filter(pkg => pkg.changelogCheckUnavailable || pkg.changelogIncomplete).map(pkg => (
+            <p key={pkg.name} className="text-[10px] text-muted px-1">
+              {pkg.displayName || pkg.name}: changelog {pkg.changelogCheckUnavailable ? 'check unavailable' : 'check incomplete'}
+            </p>
+          ))}
           {notesApp && <ReleaseNotesDialog app={notesApp} onClose={() => setNotesApp(null)} />}
 
           {informationalApps.map(pkg => (
