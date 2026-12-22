@@ -135,22 +135,42 @@ export function communityReleaseTarget(script, slug = '') {
     const candidates = deploys.filter(deploy => {
       const deployApp = resolveStaticArgument(deploy[0], script)
       const deployRepo = resolveStaticArgument(deploy[1], script)
-      return !deployApp.error && !deployRepo.error && markerName(deployApp.value) === appKey && deployRepo.value === checkRepo.value
+      // GitHub repository names ignore case
+      return !deployApp.error && !deployRepo.error && markerName(deployApp.value) === appKey && deployRepo.value?.toLowerCase() === checkRepo.value.toLowerCase()
     })
-    if (candidates.length !== 1) continue
-    const deploy = candidates[0]
+    if (!candidates.length) continue
     const pin = resolveStaticArgument(check[2], script)
-    const deployVersion = /^\$\{?CHECK_UPDATE_RELEASE\}?$/.test(deploy[3] || '')
-      ? { value: 'latest' }
-      : resolveStaticArgument(deploy[3], script)
     // Function signatures: check(app, repo, pin, reason, tag_prefix);
     // deploy(app, repo, mode, version, target, asset_pattern, tag_prefix).
     const checkPrefix = resolveStaticArgument(check[4], script)
-    const deployPrefix = resolveStaticArgument(deploy[6], script)
-    if ([pin, deployVersion, checkPrefix, deployPrefix].some(v => v.error)) {
-      pairs.push({ app: checkApp.value, marker: appKey, score: appIdentities.has(appKey) ? 3 : 0, error: [pin, deployVersion, checkPrefix, deployPrefix].find(v => v.error).error })
+    const variants = candidates.map(deploy => ({
+      version: /^\$\{?CHECK_UPDATE_RELEASE\}?$/.test(deploy[3] || '') ? { value: 'latest' } : resolveStaticArgument(deploy[3], script),
+      prefix: resolveStaticArgument(deploy[6], script),
+    }))
+    const failed = [pin, checkPrefix, ...variants.flatMap(v => [v.version, v.prefix])].find(v => v.error)
+    if (failed) {
+      pairs.push({ app: checkApp.value, marker: appKey, score: appIdentities.has(appKey) ? 3 : 0, error: failed.error })
       continue
     }
+    // One app can deploy more than once (a fixed version for an old install, then
+    // latest). The check compares against the latest, so a mix is only usable
+    // when the check itself is unpinned and one of the deploys is latest.
+    const versions = [...new Set(variants.map(v => v.version.value || 'latest'))]
+    const prefixes = [...new Set(variants.map(v => v.prefix.value || ''))]
+    let chosen = versions[0]
+    if (versions.length > 1) {
+      if (pin.value || !versions.includes('latest')) {
+        pairs.push({ app: checkApp.value, marker: appKey, score: appIdentities.has(appKey) ? 3 : 0, error: 'The deploy calls use different versions.' })
+        continue
+      }
+      chosen = 'latest'
+    }
+    if (prefixes.length > 1) {
+      pairs.push({ app: checkApp.value, marker: appKey, score: appIdentities.has(appKey) ? 3 : 0, error: 'The deploy calls use different tag channels.' })
+      continue
+    }
+    const deployVersion = { value: chosen }
+    const deployPrefix = { value: prefixes[0] }
     const pinned = pin.value || (deployVersion.value && deployVersion.value !== 'latest' ? deployVersion.value : '')
     if (pin.value && deployVersion.value && deployVersion.value !== 'latest' && pin.value !== deployVersion.value) {
       pairs.push({ app: checkApp.value, marker: appKey, score: appIdentities.has(appKey) ? 3 : 0, error: 'The check and deploy calls pin different versions.' })

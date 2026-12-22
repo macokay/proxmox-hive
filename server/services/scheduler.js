@@ -290,10 +290,12 @@ function nodeAptSelectiveUpgradeCmd(site, packages) {
 
 // 'unknown' is a system Hive has no package manager for. null means the
 // container could not run the command at all.
+// An if/elif chain: `A && echo a || B && echo b` runs every later echo once A
+// succeeds, so Alpine printed `apk dnf yum apt` and was read as apt.
+export const PACKAGE_MANAGER_PROBE = `sh -c 'if command -v apk >/dev/null 2>&1; then echo apk; elif command -v dnf >/dev/null 2>&1; then echo dnf; elif command -v yum >/dev/null 2>&1; then echo yum; elif command -v apt-get >/dev/null 2>&1; then echo apt; else echo unknown; fi'`
+
 async function detectLxcPackageManager(site, vmid) {
-  const cmd = pctExecCmd(site, vmid,
-    `sh -c 'command -v apk >/dev/null 2>&1 && echo apk || command -v dnf >/dev/null 2>&1 && echo dnf || command -v yum >/dev/null 2>&1 && echo yum || command -v apt-get >/dev/null 2>&1 && echo apt || echo unknown'`
-  )
+  const cmd = pctExecCmd(site, vmid, PACKAGE_MANAGER_PROBE)
   try {
     const { stdout, code } = await siteExec(site, cmd)
     if (code !== 0) return null
