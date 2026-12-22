@@ -128,8 +128,13 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
     .filter(l => selected.has(`lxc-${l.vmid}`))
     .reduce((a, l) => a + (includeFull ? (l.packages || []).filter(p => p.keptBack).length : 0), 0)
 
+  const selectedBreaking = lxcData
+    .filter(l => selected.has(`lxc-${l.vmid}`) && l.running)
+    .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length && true)
+      .map(p => p.displayName || p.name))
+
   async function start(force = false) {
-    if (selectedKeptBackCount > 0 && !force) {
+    if ((selectedKeptBackCount > 0 || selectedBreaking.length > 0) && !force) {
       setKeptBackWarning(true)
       return
     }
@@ -213,13 +218,17 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
         </div>
         {keptBackWarning && (
           <div className="mx-5 mb-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2.5">
-            <p className="text-xs text-warning/90 mb-2">
-              {selectedKeptBackCount} package{selectedKeptBackCount !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones. Continue?
-            </p>
+            {selectedKeptBackCount > 0 && <p className="text-xs text-warning/90 mb-2">
+              {selectedKeptBackCount} package{selectedKeptBackCount !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones.
+            </p>}
+            {selectedBreaking.length > 0 && <p className="text-xs text-warning/90 mb-2">
+              Possible breaking changes: {selectedBreaking.join(', ')}.
+            </p>}
+            <p className="text-xs text-warning/90 mb-2">Continue with these updates?</p>
             <div className="flex gap-2">
               <button className="text-[10px] px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
                 onClick={() => start(true)}>
-                Yes, run full-upgrade
+                Confirm update
               </button>
               <button className="text-[10px] px-2.5 py-1 rounded border border-border text-muted hover:text-white transition-colors"
                 onClick={() => setKeptBackWarning(false)}>
@@ -326,6 +335,7 @@ function TerminalPanel({ term, onClose }) {
 function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const [showUpdateModal, setShowUpdateModal] = useState(false)
   const [selectedCards, setSelectedCards] = useState(new Set())
+  const [batchKeptBackWarning, setBatchKeptBackWarning] = useState(false)
 
   // Auto-run first check when site has no data yet
   const autoCheckedRef = useRef(false)
@@ -373,7 +383,16 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
     setSelectedCards(new Set())
   }
 
-  async function updateSelected() {
+  const batchBreaking = lxcData
+    .filter(l => selectedCards.has(`lxc-${l.vmid}`))
+    .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length).map(p => p.displayName || p.name))
+
+  async function updateSelected(force = false) {
+    if (batchBreaking.length > 0 && !force) {
+      setBatchKeptBackWarning(true)
+      return
+    }
+    setBatchKeptBackWarning(false)
     const targets = []
     for (const key of selectedCards) {
       if (key.startsWith('lxc-')) {
@@ -452,6 +471,20 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                   <div className="flex items-center gap-3">
                     {selectedCards.size > 0 && (
                       <>
+                        {batchKeptBackWarning ? (
+                          <>
+                            <span className="text-xs text-warning/90">Possible breaking changes: {batchBreaking.join(', ')}</span>
+                            <button className="text-xs px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
+                              onClick={() => updateSelected(true)}>
+                              Confirm
+                            </button>
+                            <button className="text-xs text-muted hover:text-white transition-colors"
+                              onClick={() => setBatchKeptBackWarning(false)}>
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
                         <button className="text-xs text-muted hover:text-white transition-colors" onClick={clearSelection}>
                           Clear
                         </button>
