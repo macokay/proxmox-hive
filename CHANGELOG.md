@@ -4,6 +4,14 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+## [1.0.41.1] - 2026-12-22
+
+### Fixed
+- Alpine, Fedora and Rocky containers were treated as Debian, so the check failed with "Could not list updates (exit 127)" and updates could not be applied. Hive now picks the right package manager (#91).
+- Paperless-ngx no longer shows "Version unknown". Hive reads the release when a helper script deploys the same app more than once (a fixed version and latest) and when the repository name differs only in capital letters (#88).
+- UrBackup Server is shown as managed by APT instead of "unknown" (#88).
+- A helper script that does not use GitHub releases, such as Omada, shows that Hive cannot check it, instead of a failed check (#88).
+
 ## [1.0.41.0] - 2026-12-21
 
 ### Added

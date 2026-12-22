@@ -55,3 +55,54 @@ describe('Community Scripts release argument parser', () => {
     assert.match(target.error, /different tag channels/)
   })
 })
+
+// Trimmed from community-scripts ct/paperless-ngx.sh: one app deployed with a
+// fixed version for old installs and with latest for the rest.
+const paperless = `APP="Paperless-ngx"
+function update_script() {
+  if check_for_gh_release "paperless" "paperless-ngx/paperless-ngx"; then
+    if [[ "$OLD" == "yes" ]]; then
+      CLEAN_INSTALL=1 fetch_and_deploy_gh_release "paperless" "paperless-ngx/paperless-ngx" "prebuild" "v2.20.15" "/opt/paperless" "paperless*tar.xz"
+    else
+      CLEAN_INSTALL=1 fetch_and_deploy_gh_release "paperless" "paperless-ngx/paperless-ngx" "prebuild" "latest" "/opt/paperless" "paperless*tar.xz"
+    fi
+    CLEAN_INSTALL=1 fetch_and_deploy_gh_release "jbig2enc" "ie13/jbig2enc" "tarball" "latest" "/opt/jbig2enc"
+  fi
+}`
+
+describe('one app with several deploy calls', () => {
+  it('uses the latest release when the check is unpinned and one deploy is latest', () => {
+    const target = communityReleaseTarget(paperless, 'paperless-ngx')
+    assert.equal(target.error, undefined)
+    assert.equal(target.marker, 'paperless')
+    assert.equal(target.repo, 'paperless-ngx/paperless-ngx')
+    assert.equal(target.pinned, '')
+  })
+
+  it('rejects different versions when the check is pinned', () => {
+    const pinned = paperless.replace('"paperless-ngx/paperless-ngx"; then', '"paperless-ngx/paperless-ngx" "v2.20.15"; then')
+    assert.match(communityReleaseTarget(pinned, 'paperless-ngx').error, /^The deploy calls use different versions/)
+  })
+
+  it('rejects fixed versions that differ from each other', () => {
+    const fixed = paperless.replace('"latest" "/opt/paperless"', '"v3.0.0" "/opt/paperless"')
+    assert.match(communityReleaseTarget(fixed, 'paperless-ngx').error, /^The deploy calls use different versions/)
+  })
+
+  it('rejects deploys on different tag channels', () => {
+    const channels = paperless
+      .replace('"paperless*tar.xz"\n    else', '"paperless*tar.xz" "stable-"\n    else')
+      .replace('"latest" "/opt/paperless" "paperless*tar.xz"', '"latest" "/opt/paperless" "paperless*tar.xz" "beta-"')
+    assert.match(communityReleaseTarget(channels, 'paperless-ngx').error, /^The deploy calls use different tag channels/)
+  })
+
+  it('matches the repository without regard to case', () => {
+    const script = `APP="Dashy"
+function update_script() {
+  if check_for_gh_release "dashy" "Lissy93/dashy"; then
+    fetch_and_deploy_gh_release "dashy" "lissy93/dashy" "tarball" "latest" "/opt/dashy"
+  fi
+}`
+    assert.equal(communityReleaseTarget(script, 'dashy').error, undefined)
+  })
+})
