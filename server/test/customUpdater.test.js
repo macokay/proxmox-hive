@@ -19,10 +19,10 @@ describe('custom updater protocol', () => {
       response([{ ...pending, id: 'a;id' }]), response([{ ...pending, newVersion: pending.currentVersion }]),
       response([{ ...pending, status: 'current' }])]) assert.throws(() => parseCustomCheck(data))
     assert.throws(() => customApplyCommand('amule;id'))
-    assert.equal(customApplyCommand('amule'), CUSTOM_UPDATERS + '/amule --apply')
+    assert.equal(customApplyCommand('amule'), CUSTOM_UPDATERS + 'amule --apply')
   })
   it('does not execute anything when no directory exists or permissions are unsafe', async () => {
-    for (const out of ['absent\n', '0 777 directory\n'.repeat(2)]) {
+    for (const out of ['absent\n', 'D 0 777 directory\n'.repeat(3)]) {
       const calls = []
       const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {
         calls.push(cmd); return { code: 0, stdout: out }
@@ -32,27 +32,25 @@ describe('custom updater protocol', () => {
       else assert.equal(result.statuses[0].status, 'unknown')
     }
   })
-  it('checks individual trusted files and isolates failures', async () => {
+  it('batches metadata and checks only trusted files', async () => {
     const calls = []
     const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {
       calls.push(cmd)
-      if (cmd.includes('-- /etc /etc/proxmox-hive')) return { code: 0, stdout: '0 755 directory\n'.repeat(2) }
-      if (cmd.includes('for f in')) return { code: 0, stdout: 'amule\nother\nBAD;id\n' }
-      if (cmd.includes('stat -c')) return { code: 0, stdout: cmd.endsWith('/amule') ? '0 755 regular file' : '1000 755 regular file' }
+      if (cmd.includes('for f in')) return { code: 0, stdout: 'D 0 755 directory\n'.repeat(3) +
+        'F amule 0 755 regular file\nF other 1000 755 regular file\nF symlink 0 777 symbolic link\n' }
       return { code: 0, stdout: response([pending]) }
     })
     assert.equal(result.updates.length, 1)
-    assert.ok(calls.some(c => c.startsWith('env LC_ALL=C stat -c')), 'stat must run through env under pct exec')
     assert.equal(result.statuses[1].status, 'unknown')
-    assert.equal(calls.filter(c => c.startsWith('timeout')).length, 1)
-    assert.ok(!calls.some(c => c.includes('--apply') || c.includes('BAD;id')))
+    assert.equal(result.statuses[2].status, 'unknown')
+    assert.equal(calls.length, 2)
+    assert.ok(calls[1].startsWith('timeout'))
+    assert.ok(!calls.some(c => c.includes('--apply')))
   })
   it('rejects mismatched IDs and reports failed checks', async () => {
     for (const check of [{ code: 124, stdout: '' }, { code: 0, stdout: response([{ ...pending, id: 'other' }]) }]) {
       const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {
-        if (cmd.includes('-- /etc /etc/proxmox-hive')) return { code: 0, stdout: '0 755 directory\n'.repeat(2) }
-        if (cmd.includes('for f in')) return { code: 0, stdout: 'amule\n' }
-        if (cmd.includes('stat -c')) return { code: 0, stdout: '0 755 regular file' }
+        if (cmd.includes('for f in')) return { code: 0, stdout: 'D 0 755 directory\n'.repeat(3) + 'F amule 0 755 regular file\n' }
         return check
       })
       assert.equal(result.statuses[0].status, 'unknown')
@@ -67,21 +65,5 @@ describe('optional custom release notes', () => {
     assert.equal(customReleaseNotes({ type: 'link', url: 'https://example.org/notes' }).type, 'link')
     assert.equal(customReleaseNotes({ type: 'link', url: 'javascript:alert(1)' }), undefined)
     assert.equal(customReleaseNotes({ type: 'github', repo: '../x' }), undefined)
-  })
-})
-
-describe('custom display versions', () => {
-  it('preserves internal versions and accepts optional display labels', () => {
-    const row = parseCustomCheck(response([{ ...pending, currentVersion: 'sha256:old',
-      newVersion: 'sha256:new', currentDisplayVersion: '2.3.3', newDisplayVersion: '2.3.4', rebuild: true }]))[0]
-    assert.equal(row.currentVersion, 'sha256:old')
-    assert.equal(row.newVersion, 'sha256:new')
-    assert.equal(row.currentDisplayVersion, '2.3.3')
-    assert.equal(row.newDisplayVersion, '2.3.4')
-    assert.equal(row.rebuild, true)
-  })
-  it('ignores invalid display labels', () => {
-    const row = parseCustomCheck(response([{ ...pending, newDisplayVersion: 'bad\nlabel' }]))[0]
-    assert.equal(row.newDisplayVersion, undefined)
   })
 })

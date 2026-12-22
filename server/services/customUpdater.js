@@ -1,4 +1,4 @@
-export const CUSTOM_UPDATERS = '/etc/proxmox-hive'
+export const CUSTOM_UPDATERS = '/etc/proxmox-hive/updaters/'
 const ID = /^[a-z0-9][a-z0-9._-]{0,62}$/
 const text = value => typeof value === 'string' && value.length > 0 && value.length <= 128 && !/[\x00-\x1f\x7f]/.test(value)
 
@@ -38,9 +38,6 @@ export function parseCustomCheck(output) {
       name: `custom:${item.id}`, id: item.id, displayName: text(item.name) ? item.name : item.id,
       currentVersion: text(item.currentVersion) ? item.currentVersion : 'unknown',
       newVersion: text(item.newVersion) ? item.newVersion : 'unknown',
-      ...(text(item.currentDisplayVersion) ? { currentDisplayVersion: item.currentDisplayVersion } : {}),
-      ...(text(item.newDisplayVersion) ? { newDisplayVersion: item.newDisplayVersion } : {}),
-      ...(item.rebuild === true ? { rebuild: true } : {}),
       status: item.status, ...(text(item.reason) ? { reason: item.reason } : {}),
       source: 'app-api', appType: 'custom', ...(customReleaseNotes(item.releaseNotes) ? { releaseNotes: customReleaseNotes(item.releaseNotes) } : {}),
     }
@@ -51,7 +48,7 @@ export function parseCustomCheck(output) {
 // constructing any command, and re-check permissions before every invocation.
 export function customApplyCommand(id) {
   if (typeof id !== 'string' || !ID.test(id)) throw new Error('Invalid custom update ID.')
-  return `${CUSTOM_UPDATERS}/${id} --apply`
+  return `${CUSTOM_UPDATERS}${id} --apply`
 }
 
 export async function detectCustomUpdates(ssh, vmid, execute) {
@@ -59,25 +56,41 @@ export async function detectCustomUpdates(ssh, vmid, execute) {
     name: `custom:${id}`, id, displayName: id, currentVersion: 'unknown',
     newVersion: 'unknown', status: 'unknown', reason, source: 'app-api', appType: 'custom'
   })
-  const directory = await execute(ssh, vmid, `sh -c 'if [ -e ${CUSTOM_UPDATERS} ] || [ -L ${CUSTOM_UPDATERS} ]; then LC_ALL=C stat -c "%u %a %F" -- /etc ${CUSTOM_UPDATERS}; else echo absent; fi'`)
-  if (directory.code === 0 && directory.stdout.trim() === 'absent') return null
-  const dirs = directory.stdout.trim().split('\n')
-  if (directory.code !== 0 || dirs.length !== 2 || !dirs.every(line => {
-    const m = line.match(/^(\d+) ([0-7]{3,4}) directory$/)
+  // One SSH command reads directory and file metadata. Checks run separately.
+  // Only validated filenames are emitted, so delimiters cannot be injected.
+  const scan = `sh -c 'export LC_ALL=C
+    dir=${CUSTOM_UPDATERS}
+    if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then echo absent; exit 0; fi
+    stat -c "D %u %a %F" -- /etc /etc/proxmox-hive "${'$'}{dir%/}" || exit 1
+    n=0
+    for f in "$dir"*; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      id=${'$'}{f##*/}
+      case "$id" in ""|[!a-z0-9]*|*[!a-z0-9._-]*) continue;; esac
+      [ "${'$'}{#id}" -le 63 ] || continue
+      n=$((n+1))
+      [ "$n" -le 32 ] || { echo too-many; exit 1; }
+      printf "F %s " "$id"
+      stat -c "%u %a %F" -- "$f" || exit 1
+    done'`
+  const scanResult = await execute(ssh, vmid, scan)
+  if (scanResult.code === 0 && scanResult.stdout.trim() === 'absent') return null
+  const lines = scanResult.stdout.trim().split('\n')
+  const dirs = lines.slice(0, 3)
+  if (scanResult.code !== 0 || dirs.length !== 3 || !dirs.every(line => {
+    const m = line.match(/^D (\d+) ([0-7]{3,4}) directory$/)
     return m && m[1] === '0' && !(parseInt(m[2], 8) & 0o022)
-  })) return { updates: [], statuses: [unknown('Custom updater directory must be root-owned and protected from writes by others.')] }
+  })) return { updates: [], statuses: [unknown('Custom updater directories must be root-owned and protected from writes by others.')] }
 
-  const listing = await execute(ssh, vmid, `sh -c 'for f in ${CUSTOM_UPDATERS}/* ${CUSTOM_UPDATERS}/.[!.]* ${CUSTOM_UPDATERS}/..?*; do if [ -e "$f" ] || [ -L "$f" ]; then printf "%s\n" "${'$'}{f##*/}"; fi; done; true'`)
-  if (listing.code !== 0) return { updates: [], statuses: [unknown('Could not list custom updaters.')] }
-  const names = listing.stdout.split('\n').filter(Boolean)
-  if (names.length > 32) return { updates: [], statuses: [unknown('Too many custom updaters (maximum 32).')] }
   const statuses = []
-  for (const id of names) {
-    if (!ID.test(id) || id === 'hive-update') continue
-    const path = `${CUSTOM_UPDATERS}/${id}`
-    const stat = await execute(ssh, vmid, `env LC_ALL=C stat -c "%u %a %F" -- ${path}`)
+  for (const line of lines.slice(3)) {
+    const entry = line.match(/^F ([a-z0-9][a-z0-9._-]{0,62}) (.+)$/)
+    if (!entry) continue
+    const id = entry[1]
+    const path = `${CUSTOM_UPDATERS}${id}`
+    const stat = { stdout: entry[2] }
     const m = stat.stdout.trim().match(/^(\d+) ([0-7]{3,4}) regular file$/)
-    if (stat.code !== 0 || !m || m[1] !== '0' || (parseInt(m[2], 8) & 0o022) || !(parseInt(m[2], 8) & 0o111)) {
+    if (!m || m[1] !== '0' || (parseInt(m[2], 8) & 0o022) || !(parseInt(m[2], 8) & 0o111)) {
       statuses.push(unknown('Updater must be a root-owned executable regular file, protected from writes by others.', id))
       continue
     }

@@ -21,7 +21,7 @@ describe('custom LXC adapter integration', () => {
     proxmox.commands.length = 0
     const result = await hive.update({ target: 'lxc', vmid: 101, packages: ['custom:amule'] })
     assert.equal(result.success, true)
-    assert.ok(proxmox.commands.some(c => c.includes('proxmox-hive/amule --apply')))
+    assert.ok(proxmox.commands.some(c => c.includes('proxmox-hive/updaters/amule --apply')))
     assert.ok(!proxmox.commands.some(c => /apt-get (install|dist-upgrade)/.test(c)))
     assert.equal(proxmox.state.custom[101].currentVersion, '2.3.4')
   })
