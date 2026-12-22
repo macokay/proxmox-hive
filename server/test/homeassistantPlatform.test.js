@@ -28,3 +28,16 @@ test('detects Home Assistant using the guest CLI', async () => {
   const id = await detectPlatform(async cmd => ({ exited: 1, exitcode: cmd.includes('/usr/bin/ha') ? 0 : 1 }))
   assert.equal(id, 'homeassistant')
 })
+
+test('summarizes the pending app when Core and OS are current', async () => {
+  const result = await homeassistant.check(async cmd => {
+    if (cmd.includes('core')) return ok(info('2026.12.3', '2026.12.3'))
+    if (cmd.includes('os info')) return ok(info('18.4', '18.4'))
+    return ok({ addons: [{ slug: 'matter', name: 'Matter Server', ...info('9.3.0', '9.4.0') }] })
+  })
+  assert.equal(result.status, 'pending')
+  assert.equal(result.summaryComponent, 'app:matter')
+  assert.equal(result.currentVersion, '9.3.0')
+  assert.equal(result.newVersion, '9.4.0')
+  assert.equal(result.components.filter(c => c.status === 'pending')[0].label, 'Matter Server')
+})
