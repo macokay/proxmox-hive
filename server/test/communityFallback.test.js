@@ -33,3 +33,50 @@ test('a base OS container is managed by its package list, without probing anythi
   assert.equal(result.status, 'managed')
   assert.equal(await communityFallback('apt -y upgrade', 'crafty-controller', async () => ({ code: 1 })), null)
 })
+
+// Trimmed from community-scripts ct/urbackupserver.sh: the package is called
+// urbackup-server, the slug is urbackupserver.
+const urbackup = `APP="UrBackup Server"
+function update_script() {
+  header_info
+  msg_info "Updating \${APP} LXC"
+  apt_update_safe
+  $STD apt upgrade -y
+  msg_ok "Updated successfully!"
+  exit
+}`
+
+// Trimmed from ct/omada.sh: scrapes a download page, no GitHub release.
+const omada = `APP="Omada"
+function update_script() {
+  header_info
+  JAVA_VERSION="21" setup_java
+  OMADA_URL=$(curl -fsSL "https://support.omadanetworks.com/en/download/software/omada-controller/" | grep -o 'linux_x64[^"]*\\.deb')
+  CURRENT_VERSION=$(cat $HOME/.omada 2>/dev/null || echo "0")
+  if dpkg --compare-versions "\${VERSION}" gt "\${CURRENT_VERSION}"; then
+    $STD apt-get install -y ./\${OMADA_PKG}
+  fi
+  exit
+}`
+
+test('an apt-only update_script is managed even when the package has another name', async () => {
+  const result = await communityFallback(urbackup, 'urbackupserver', async () => ({ code: 1 }))
+  assert.equal(result.status, 'managed')
+})
+
+test('a script that mixes apt with other install steps is not claimed as apt-managed', async () => {
+  const mixed = urbackup.replace('$STD apt upgrade -y', '$STD apt upgrade -y\n  git clone https://example.com/x.git /opt/x')
+  const result = await communityFallback(mixed, 'urbackupserver', async () => ({ code: 1 }))
+  assert.equal(result.status, 'manual')
+})
+
+test('a script without any GitHub release says Hive cannot check it, not that the check failed', async () => {
+  const result = await communityFallback(omada, 'omada', () => { throw Error('must not probe') })
+  assert.equal(result.status, 'manual')
+  assert.match(result.reason, /cannot check/)
+})
+
+test('a script with release calls Hive could not resolve stays unresolved', async () => {
+  const stalwart = 'function update_script() {\n  check_for_gh_release "stalwart" "$REPO"\n}'
+  assert.equal(await communityFallback(stalwart, 'stalwart', async () => ({ code: 1 })), null)
+})
