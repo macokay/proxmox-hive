@@ -48,6 +48,8 @@ export async function fakeProxmox() {
     const ct = Number(cmd.match(/pct exec (\d+)/)?.[1])
     if (ct) {
       if (fail.ct === ct) return null
+      if (/pct exec \d+ -- LC_ALL=C/.test(cmd)) return { code: 127 }
+      if (/apt-get -s upgrade/.test(cmd)) return fail.ctDryRun ? { code: 100 } : { out: state.ctDryRun || '' }
       if (cmd.includes('/etc/proxmox-hive/hive-update')) {
         const adapter = state.custom[ct]
         if (cmd.includes('--apply ')) {
@@ -79,6 +81,7 @@ export async function fakeProxmox() {
       if (/apt list --upgradable/.test(cmd)) return fail.ctApt === ct ? { code: 100 } : { out: packageList(state.ctPackages) }
       return {}
     }
+    if (/apt-get -s upgrade/.test(cmd)) return fail.nodeDryRun ? { code: 100 } : { out: state.nodeDryRun || '' }
     if (/^apt list --upgradable/.test(cmd)) {
       if (state.onNodeList) {
         const hook = state.onNodeList

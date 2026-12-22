@@ -12,7 +12,7 @@ export default function NodeCard({ node, onUpdate, updating }) {
   const hiddenCount = (node?.packages?.length || 0) - SHOW_COUNT
 
   const standardNames = updateNames(node?.packages || [])
-  const effectiveSelected = selectedPkgs ?? new Set(standardNames)
+  const effectiveSelected = selectedPkgs ?? new Set(allPkgNames)
   const selectionCount = effectiveSelected.size
 
   function togglePkg(name) {

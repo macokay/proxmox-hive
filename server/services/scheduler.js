@@ -503,11 +503,9 @@ export async function runCheck(siteId) {
       if (code === 0) {
         const held = parseKeptBack(dryRun)
         nodePackages = nodePackages.map(p => held.has(p.name) ? { ...p, keptBack: true } : p)
-      } else {
-        listFailures.push('Could not classify the node packages for standard updates')
       }
     } catch {
-      listFailures.push('Could not classify the node packages for standard updates')
+      // Classification is optional; the package list remains usable.
     }
     results.node = { updates: nodePackages.length, packages: nodePackages }
 
@@ -558,7 +556,7 @@ export async function runCheck(siteId) {
         // Detect kept-back packages (require full-upgrade)
         let keptBackNames = new Set()
         if (pm === 'apt') try {
-          const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'LC_ALL=C apt-get -s upgrade 2>/dev/null || true'))
+          const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'env LC_ALL=C apt-get -s upgrade 2>/dev/null'))
           keptBackNames = parseKeptBack(dryRun)
         } catch { }
 
