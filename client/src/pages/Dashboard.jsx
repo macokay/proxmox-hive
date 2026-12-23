@@ -430,15 +430,17 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
           {allUpdates > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-2">
               {keptBackCount > 0 && (
-                <button className="btn-ghost text-xs whitespace-nowrap" disabled={Object.keys(activeUpdates).length > 0 || standardUpdates === 0}
+                <button className="btn-primary text-xs whitespace-nowrap" disabled={Object.keys(activeUpdates).length > 0 || standardUpdates === 0}
                   title="Exclude packages requiring full-upgrade"
                   onClick={() => setUpdateModalMode('standard')}>
                   ↑ Update standard ({standardUpdates})
                 </button>
               )}
-              <button className="btn-primary text-xs whitespace-nowrap" disabled={Object.keys(activeUpdates).length > 0}
+              <button className={`text-xs whitespace-nowrap ${keptBackCount > 0 ? 'px-3 py-2 rounded-md border border-warning/40 bg-warning/10 text-warning hover:bg-warning/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed' : 'btn-primary'}`}
+                disabled={Object.keys(activeUpdates).length > 0}
+                title={keptBackCount > 0 ? 'Includes packages requiring full-upgrade' : undefined}
                 onClick={() => setUpdateModalMode('all')}>
-                ↑ Update all ({allUpdates})
+                {keptBackCount > 0 ? '⚠' : '↑'} Update all ({allUpdates})
               </button>
             </div>
           )}
