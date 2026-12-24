@@ -43,6 +43,7 @@ dialog.rn-dialog::backdrop { background: rgb(0 0 0 / 65%); }
 .rn-body { min-height: 0; overflow-y: auto; padding: 8px 26px 24px; }
 .rn-body a { color: #8eb6ff; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .rn-body a:hover { color: #bed4ff; }
+.rn-footer { display: flex; justify-content: flex-end; padding: 14px 26px; border-top: 1px solid #343b4a; background: #1d222d; }
 .rn-release { padding: 18px 0; }
 .rn-release + .rn-release { border-top: 1px solid #343b4a; }
 .rn-release-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }

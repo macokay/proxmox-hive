@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { getReleaseNotes, validNotesRequest } from '../services/releaseNotes.js'
+import { loadWhatsNew } from '../services/whatsNew.js'
 import net from 'net'
 import os from 'os'
 import { createSSHConnection, toVmid, toVmidList, validVmids, toPackageNames } from '../services/ssh.js'
@@ -20,6 +21,12 @@ router.post('/release-notes', async (req, res) => {
   if (!validNotesRequest(req.body)) return res.status(400).json({ error: 'Invalid release notes request.' })
   try { res.json(await getReleaseNotes(req.body)) }
   catch (error) { res.status(502).json({ error: error.message || 'Could not load release notes.' }) }
+})
+
+router.get('/whats-new', async (req, res) => {
+  if (getAppSettings().showWhatsNew === false) return res.json({ show: false })
+  try { res.json(await loadWhatsNew(getCurrentVersion(), typeof req.query.since === 'string' ? req.query.since : '')) }
+  catch (error) { res.status(502).json({ error: error.message || 'Could not load what is new.' }) }
 })
 
 // ─── Version ──────────────────────────────────────────────────────────────────
