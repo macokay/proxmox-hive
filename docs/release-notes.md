@@ -17,8 +17,27 @@ Links are opened in a new tab. Hive never fetches arbitrary link URLs.
 
 The GitHub viewer requests the target and up to three pages of releases,
 shows up to ten matching releases and warns when results may be incomplete.
-It uses plain text for release bodies. Keyword warnings are informational and
-cannot establish that an update is safe. GitHub API rate limits may apply.
+It uses plain text for release bodies.
+
+## Breaking change warnings
+
+Settings has a switch, "Warn about breaking changes", which is off by default.
+When it is on, each check reads the GitHub release notes of every pending
+application and looks for the words "breaking change", "backwards-incompatible"
+or "incompatible change". Lines such as "Breaking changes: none" are ignored.
+
+- The update card shows an orange "Breaking changes" marker, and the release
+  notes dialog shows a notice on the releases that matched.
+- Updating a flagged application asks for one extra confirmation. The warning
+  never blocks an update.
+- Notifications name the flagged applications.
+- With the switch off, neither the card nor the dialog shows a warning.
+
+The check is advisory and cannot establish that an update is safe. GitHub
+allows 60 requests an hour without a token, and an application costs up to
+four. Each version is looked up once and the result is kept for six hours. If
+GitHub stops answering, the card says the changelog could not be checked.
+Applications without a GitHub release source are not checked and show nothing.
 
 ## What's new dialog
 

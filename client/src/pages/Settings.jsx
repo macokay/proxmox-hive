@@ -960,7 +960,7 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
             value={appSettings.checkBreakingChanges === true}
             onChange={v => patchAppSettings({ checkBreakingChanges: v })}
             label="Warn about breaking changes"
-            description="Check GitHub release notes for possible breaking changes during update checks. Warnings are advisory. GitHub API limits may apply."
+            description="Check GitHub release notes for possible breaking changes. Shows a marker on the update card and in the release notes, and asks for a confirmation before updating. Warnings are advisory. Off by default because GitHub limits requests without a token."
           />
         </Section>
 

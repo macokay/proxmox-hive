@@ -130,7 +130,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
 
   const selectedBreaking = lxcData
     .filter(l => selected.has(`lxc-${l.vmid}`) && l.running)
-    .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length && true)
+    .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length)
       .map(p => p.displayName || p.name))
 
   async function start(force = false) {

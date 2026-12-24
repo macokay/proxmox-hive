@@ -20,7 +20,11 @@ const router = Router()
 
 router.post('/release-notes', async (req, res) => {
   if (!validNotesRequest(req.body)) return res.status(400).json({ error: 'Invalid release notes request.' })
-  try { res.json(await getReleaseNotes(req.body)) }
+  try {
+    const notes = await getReleaseNotes(req.body)
+    if (getAppSettings().checkBreakingChanges === true) return res.json(notes)
+    res.json({ ...notes, releases: notes.releases.map(({ breaking, ...release }) => release) })
+  }
   catch (error) { res.status(502).json({ error: error.message || 'Could not load release notes.' }) }
 })
 

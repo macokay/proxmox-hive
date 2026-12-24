@@ -7,6 +7,7 @@ All notable changes to Proxmox Hive are documented here.
 ### Added
 - Add Standard update selection, excluding packages that require a full-upgrade by default. Detect and display kept-back packages on Proxmox nodes and LXC containers, with explicit confirmation before applying them (#81).
 - A "What's new" dialog opens once per browser after an update that adds or changes something (a change in A, B or C of `vA.B.C.D`), with the release notes of every version skipped, newest first. Bug-fix releases stay silent. A switch in Settings turns it off (#93).
+- Optional warning for possible breaking changes, read from the GitHub release notes. When it is on in Settings, the update card shows a marker, the release notes dialog shows a notice, notifications name the application, and updating a flagged application asks for one confirmation. It is off by default because GitHub limits requests without a token (#77).
 
 ### Fixed
 - Removing a host from Hive (offboarding) now cleans up. For a non-root user, the script killed its own shell and did nothing, and after the user was deleted `sudo` refused the remaining steps, so the sudoers file and Hive's key pair stayed behind. For root, Hive's key stayed in `authorized_keys` when it was the only key. Both cases still reported success. The result is now only reported as done when the user is gone, and user names with unsafe characters are refused.

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { validNotesRequest, selectNotes, warningTerms } from '../services/releaseNotes.js'
+import { validNotesRequest, selectNotes, hasBreakingChanges } from '../services/releaseNotes.js'
 
 describe('release notes', () => {
   const request = { repo: 'blakeblackshear/frigate', from: '0.18.2', to: 'v0.18.4' }
@@ -21,8 +21,8 @@ describe('release notes', () => {
     assert.equal(result.incomplete, true)
     assert.equal(result.releases[0].tag_name, 'v1.0.0')
   })
-  it('marks possible migration instructions as advisory', () => {
-    assert.deepEqual(warningTerms('Breaking Changes: migration required'), ['breaking change', 'migration'])
-    assert.deepEqual(warningTerms('Bug fixes'), [])
+  it('marks possible breaking changes as advisory', () => {
+    assert.equal(hasBreakingChanges('Breaking Changes: migration required'), true)
+    assert.equal(hasBreakingChanges('Bug fixes'), false)
   })
 })
