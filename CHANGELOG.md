@@ -4,6 +4,9 @@ All notable changes to Proxmox Hive are documented here.
 
 ## [Unreleased]
 
+### Added
+- A "What's new" dialog opens once per browser after an update that adds or changes something (a change in A, B or C of `vA.B.C.D`), with the release notes of every version skipped, newest first. Bug-fix releases stay silent. A switch in Settings turns it off (#93).
+
 ## [1.0.41.1] - 2026-12-22
 
 ### Fixed
