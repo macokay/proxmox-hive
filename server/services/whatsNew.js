@@ -12,6 +12,17 @@ function compare(a, b, length = 4) {
   return 0
 }
 
+// GitHub's generated notes start with an HTML comment that the viewer would print as text.
+// Repeat until nothing is left to remove, so a comment inside a comment cannot leave a new one behind.
+function withoutHtmlComments(text) {
+  let previous
+  do {
+    previous = text
+    text = text.replace(/<!--[\s\S]*?-->/g, '')
+  } while (text !== previous)
+  return text.trim()
+}
+
 // A release that changes something sets the fourth number to 0 (A, B or C was
 // raised). A bug-fix bump of the fourth number alone stays silent. Builds that
 // are not a plain release number (dev, beta) never show the dialog.
@@ -37,7 +48,6 @@ export async function loadWhatsNew(current, since, load = getReleaseNotes) {
       return plan.from ? compare(version, parseVersion(plan.from)) > 0 : version.join('.') === plan.current
     })
     .sort((a, b) => compare(parseVersion(b.tag), parseVersion(a.tag)))
-    // GitHub's generated notes start with an HTML comment that the viewer would print as text
-    .map(({ tag, url, body, truncated }) => ({ tag, url, body: body.replace(/<!--[\s\S]*?-->/g, '').trim(), truncated }))
+    .map(({ tag, url, body, truncated }) => ({ tag, url, body: withoutHtmlComments(body), truncated }))
   return { show: releases.length > 0, current: plan.current, releases, incomplete: Boolean(plan.from && result.incomplete) }
 }

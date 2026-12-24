@@ -41,6 +41,10 @@ describe('what the dialog lists', () => {
     const result = await loadWhatsNew('1.0.42.0', '1.0.41.0', async () => ({ releases: [rel('v1.0.42.0', '<!-- Release notes generated using configuration in .github/release.yml at v1.0.42.0 -->\n\n## What\'s Changed\n- a fix')] }))
     assert.equal(result.releases[0].body, "## What's Changed\n- a fix")
   })
+  it('removes nested HTML comments completely', async () => {
+    const result = await loadWhatsNew('1.0.42.0', '1.0.41.0', async () => ({ releases: [rel('v1.0.42.0', 'a <!<!-- x -->-- y --> b')] }))
+    assert.equal(result.releases[0].body, 'a  b')
+  })
   it('with nothing remembered lists only the current release', async () => {
     const result = await loadWhatsNew('1.0.42.0', '', async () => ({ incomplete: true, releases: [rel('v1.0.42.0'), rel('v1.0.41.0'), rel('v1.0.40.0')] }))
     assert.deepEqual(result.releases.map(r => r.tag), ['v1.0.42.0'])
