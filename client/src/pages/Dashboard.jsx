@@ -89,13 +89,13 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
   const initialFull = initialMode === 'all'
   const [selected, setSelected] = useState(() => {
     const s = new Set()
-    if (updateNames(nodeData?.packages || []).length) s.add('node')
+    if (updateNames(nodeData?.packages || [], [], initialFull).length) s.add('node')
     lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates, initialFull).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
     vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent) s.add(`vm-${v.vmid}`) })
     return s
   })
   const [includeFull, setIncludeFull] = useState(initialFull)
-  const [nodeFull, setNodeFull] = useState(false)
+  const [nodeFull, setNodeFull] = useState(initialFull)
   const [mode, setMode] = useState(initialMode)
   const [running, setRunning] = useState(false)
   const [keptBackWarning, setKeptBackWarning] = useState(false)
