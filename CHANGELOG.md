@@ -5,6 +5,7 @@ All notable changes to Proxmox Hive are documented here.
 ## [Unreleased]
 
 ### Added
+- Add global Standard and All update buttons with package counts, highlighting standard updates and warning when full-upgrades are included.
 - Add Standard update selection, excluding packages that require a full-upgrade by default. Detect and display kept-back packages on Proxmox nodes and LXC containers, with explicit confirmation before applying them (#81).
 - A "What's new" dialog opens once per browser after an update that adds or changes something (a change in A, B or C of `vA.B.C.D`), with the release notes of every version skipped, newest first. Bug-fix releases stay silent. A switch in Settings turns it off (#93).
 
