@@ -91,7 +91,7 @@ export async function detectCustomUpdates(ssh, vmid, execute) {
       case "${'$'}2" in *[!0-7]*) return 1;; esac
       mode=${'$'}((0${'$'}2))
       [ ${'$'}((mode & 022)) -eq 0 ] || return 1
-      [ "${'$'}3 ${'$'}4" = "${'$'}want" ] || return 1
+      [ "${'$'}3${'$'}{4:+ ${'$'}4}" = "${'$'}want" ] || return 1
       if [ "${'$'}want" = "regular file" ]; then [ ${'$'}((mode & 0111)) -ne 0 ] || return 1; fi
       return 0
     }
