@@ -142,6 +142,9 @@ export async function detectCustomUpdates(ssh, vmid, execute) {
   const lines = scanResult.stdout.trim().split('\n')
 
   if (scanResult.code !== 0) {
+    if (lines.includes('too-many')) {
+      return { updates: [], statuses: [unknown('Too many custom updaters: the maximum is 32 per container.')] }
+    }
     return { updates: [], statuses: [unknown('Custom updater directories must be root-owned and protected from writes by others.')] }
   }
   const dirLines = lines.filter(line => line.startsWith('D ')).map(line => line.slice(2))

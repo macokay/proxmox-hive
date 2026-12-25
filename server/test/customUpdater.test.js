@@ -53,6 +53,17 @@ describe('custom updater protocol', () => {
     assert.ok(!calls[0].includes('--apply'))
   })
 
+  it('reports the custom updater limit separately from unsafe permissions', async () => {
+    const result = await detectCustomUpdates({}, 101, async () => ({
+      code: 1,
+      stdout: 'D 0 755 directory\nD 0 755 directory\nU 0 755 directory\nL absent\ntoo-many\n',
+    }))
+    assert.equal(result.updates.length, 0)
+    assert.equal(result.statuses.length, 1)
+    assert.equal(result.statuses[0].status, 'unknown')
+    assert.match(result.statuses[0].reason, /maximum is 32/)
+  })
+
   it('rejects unsafe updater directory permissions without running checks', async () => {
     const calls = []
     const result = await detectCustomUpdates({}, 101, async (_ssh, _id, cmd) => {

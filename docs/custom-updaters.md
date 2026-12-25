@@ -8,6 +8,7 @@ Place one executable per application in
 ID, for example `example-app`. Hive discovers files automatically. Installing
 one explicitly enables it; removing it restores normal detection on the next
 check. Keep backups outside the updaters directory.
+Hive supports up to 32 per-application updater files with valid names per LXC.
 
 The old `/etc/proxmox-hive/hive-update` dispatcher is deprecated but still
 supported for compatibility. It uses the same JSON response schema, is invoked
@@ -25,6 +26,8 @@ example the Community Scripts slug) to replace its updater.
 ## Protocol
 
 - `example-app --check` must be read-only and finish within 25 seconds.
+  Checks run sequentially, so each slow updater can add up to 25 seconds
+  to the scan, plus any timeout termination grace period.
   Print one JSON object to stdout and diagnostics to stderr. Return exit code
   zero for a valid response, including an explicit `unknown` result.
 - `example-app --apply` updates only that application. Handle backups, locking
