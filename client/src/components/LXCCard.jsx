@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ReleaseNotesDialog from './ReleaseNotesDialog.jsx'
+import { updateNames, sameSelection, updateButtonLabel } from '../utils/updateSelection.js'
 
 const APP_BADGES = {
   custom:      { label: 'custom', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' },
@@ -51,21 +52,19 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const hiddenCount = totalUpdates - SHOW_COUNT
   const sortedPackages = [...(lxc.packages || [])].sort((a, b) => (b.keptBack ? 1 : 0) - (a.keptBack ? 1 : 0))
 
-  const allPkgNames = [
-    ...appUpdates.map(p => p.name),
-    ...(lxc.packages || []).map(p => p.name)
-  ]
-  const effectiveSelected = selectedPkgs ?? new Set(allPkgNames)
+  const allPkgNames = updateNames(lxc.packages || [], appUpdates, true)
+  const standardNames = updateNames(lxc.packages || [], appUpdates)
+  const effectiveSelected = selectedPkgs ?? new Set(standardNames)
   const selectionCount = effectiveSelected.size
 
   // Kept-back packages that are in the current selection
   const selectedKeptBack = (lxc.packages || []).filter(p => p.keptBack && effectiveSelected.has(p.name))
 
   function togglePkg(name) {
-    const base = selectedPkgs ?? new Set(allPkgNames)
+    const base = effectiveSelected
     const next = new Set(base)
     next.has(name) ? next.delete(name) : next.add(name)
-    setSelectedPkgs(next.size === allPkgNames.length ? null : next)
+    setSelectedPkgs(sameSelection(next, new Set(standardNames)) ? null : next)
     setConfirmFullUpgrade(false)
   }
 
@@ -74,7 +73,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
       setConfirmFullUpgrade(true)
       return
     }
-    const pkgList = selectedPkgs ? [...selectedPkgs] : null
+    const pkgList = selectionCount === allPkgNames.length ? null : [...effectiveSelected]
     onUpdate(lxc.vmid, pkgList)
     setConfirmFullUpgrade(false)
   }
@@ -143,7 +142,10 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
             </span>
             <div className="flex gap-2">
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => { setSelectedPkgs(null); setConfirmFullUpgrade(false) }}>All</button>
+                onClick={() => { setSelectedPkgs(new Set(allPkgNames)); setConfirmFullUpgrade(false) }}>All</button>
+              <span className="text-[10px] text-border">·</span>
+              <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
+                onClick={() => { setSelectedPkgs(null); setConfirmFullUpgrade(false) }} title="Exclude packages requiring full-upgrade">Standard</button>
               <span className="text-[10px] text-border">·</span>
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
                 onClick={() => { setSelectedPkgs(new Set()); setConfirmFullUpgrade(false) }}>None</button>
@@ -239,9 +241,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
           disabled={updating || selectionCount === 0 || confirmFullUpgrade}>
           {updating
             ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />Updating...</>
-            : selectionCount === allPkgNames.length
-              ? '↑ Update all'
-              : `↑ Update ${selectionCount} package${selectionCount !== 1 ? 's' : ''}`
+            : updateButtonLabel(selectionCount, allPkgNames.length)
           }
         </button>
       )}

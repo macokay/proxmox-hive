@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { updateButtonLabel } from '../utils/updateSelection.js'
 
 export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelected, onCardSelect }) {
   const totalUpdates = vm?.packages?.length || 0
@@ -144,9 +145,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
           disabled={updating || selectionCount === 0}>
           {updating
             ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />Updating...</>
-            : selectionCount === allPkgNames.length
-              ? '↑ Update all'
-              : `↑ Update ${selectionCount} package${selectionCount !== 1 ? 's' : ''}`
+            : updateButtonLabel(selectionCount, allPkgNames.length)
           }
         </button>
       )}
