@@ -53,6 +53,16 @@ export async function fakeProxmox() {
       if (cmd.includes('/etc/proxmox-hive')) {
         const raw = state.custom[ct]
         const adapters = !raw ? [] : Array.isArray(raw) ? raw : [raw]
+        if (cmd.includes('for f in') && cmd.includes('stat -c') && cmd.includes('LC ')) {
+          const out = ['D 0 755 directory', 'D 0 755 directory',
+            adapters.length ? 'U 0 755 directory' : 'U absent', 'L absent']
+          for (const adapter of adapters) {
+            out.push(`F ${adapter.id} 0 755 regular file`)
+            const b64 = Buffer.from(JSON.stringify({ schema: 1, updates: [adapter] })).toString('base64')
+            out.push(`C ${adapter.id} 0 ${b64}`)
+          }
+          return { out: out.join('\n') + '\n' }
+        }
         if (cmd.includes('for f in') && cmd.includes('stat -c')) {
           return { out: adapters.length
             ? 'D 0 755 directory\n'.repeat(3) + adapters.map(a => `F ${a.id} 0 755 regular file\n`).join('')

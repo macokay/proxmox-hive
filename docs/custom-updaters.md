@@ -7,8 +7,15 @@ Place one executable per application in
 `/etc/proxmox-hive/updaters/` inside the LXC. The filename is the application
 ID, for example `example-app`. Hive discovers files automatically. Installing
 one explicitly enables it; removing it restores normal detection on the next
-check. The old `/etc/proxmox-hive/hive-update` dispatcher is no longer used.
-This is a breaking change from the experimental dispatcher: migrate each application to its own file before removing the old dispatcher. Keep backups outside the updaters directory.
+check. Keep backups outside the updaters directory.
+
+The old `/etc/proxmox-hive/hive-update` dispatcher is deprecated but still
+supported for compatibility. It uses the same JSON response schema, is invoked
+with `--check` and `--apply <id>`, and may return entries for several
+applications. When both a per-application updater and the legacy dispatcher
+provide the same application ID, the per-application updater takes precedence.
+Migrate each application to its own file. Support for `hive-update` will be
+removed in a future release, and that removal is a breaking change.
 
 A custom updater takes precedence over native and Community Scripts detection
 for the matching application ID only. Other applications and OS packages remain
