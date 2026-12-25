@@ -494,6 +494,8 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                           ↑ Update {selectedCards.size} selected
                         </button>
                       </>
+                      )}
+                      </>
                     )}
                     {selectedCards.size === 0 && (
                       <button className="text-xs text-accent/70 hover:text-accent transition-colors"

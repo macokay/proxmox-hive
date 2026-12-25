@@ -24,16 +24,28 @@ export async function annotateBreakingChanges(apps, { load = getReleaseNotes, ca
   async function lookup(request) {
     const key = JSON.stringify(request)
     const hit = cache.get(key)
-    if (hit && Date.now() - hit.time < CACHE_TTL) return hit.value
-    const result = await load(request)
-    const releases = result.releases || []
-    const value = {
-      breaking: releases.filter(r => hasBreakingChanges(r.body)).map(r => ({ tag: r.tag, url: r.url })),
-      incomplete: Boolean(result.incomplete || releases.some(r => r.truncated))
-    }
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value)
-    cache.set(key, { time: Date.now(), value })
-    return value
+    if (hit && (hit.promise || Date.now() - hit.time < CACHE_TTL)) return hit.promise || hit.value
+    const pending = (async () => {
+      try {
+        const result = await load(request)
+        const releases = result.releases || []
+        const value = {
+          breaking: releases.filter(r => hasBreakingChanges(r.body)).map(r => ({ tag: r.tag, url: r.url })),
+          incomplete: Boolean(result.incomplete || releases.some(r => r.truncated))
+        }
+        if (cache.size >= CACHE_MAX) {
+          const oldestSettled = [...cache].find(([, entry]) => !entry.promise)
+          if (oldestSettled) cache.delete(oldestSettled[0])
+        }
+        cache.set(key, { time: Date.now(), value })
+        return value
+      } catch (error) {
+        if (cache.get(key)?.promise === pending) cache.delete(key)
+        throw error
+      }
+    })()
+    cache.set(key, { promise: pending })
+    return pending
   }
 
   let cursor = 0

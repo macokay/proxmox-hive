@@ -46,6 +46,9 @@ export function hasBreakingChanges(body = '') {
     // An empty heading alone is insufficient.
     for (let j = i + 1; j < lines.length; j++) {
       if (/^\s*#{1,6}\s/.test(raw[j])) break
+      if (/^ {0,3}(?:=+|-+)[ \t]*$/.test(raw[j])) continue
+      if (lines[j] && j + 1 < raw.length &&
+          /^ {0,3}(?:=+|-+)[ \t]*$/.test(raw[j + 1])) break
       if (!lines[j]) continue
       if (empty.test(lines[j])) break
       return true
@@ -84,9 +87,7 @@ export async function getReleaseNotes(input) {
   const releases = [target]
   let exhausted = false
   for (let page = 1; page <= 3; page++) {
-    let list
-    try { list = await github(base + '?per_page=100&page=' + page) }
-    catch { break }
+    const list = await github(base + '?per_page=100&page=' + page)
     if (!Array.isArray(list)) throw new Error('Invalid GitHub releases response.')
     for (const release of list) {
       if (!releases.some(r => r.tag_name === release.tag_name)) releases.push(release)

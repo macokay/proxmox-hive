@@ -9,6 +9,7 @@ test('recognizes explicit breaking changes and ignores empty sections', () => {
     '## Breaking changes\n\n## Fixes\n- Bug fixed', 'Bug fixes and improvements']) {
     assert.equal(hasBreakingChanges(body), false, body)
   }
+  assert.equal(hasBreakingChanges('## Breaking changes\n## Fixes\nBreaking changes: none'), false)
 })
 
 const app = (version = '2.0') => ({ currentVersion: '1.0', newVersion: version, releaseNotes: { type: 'github', repo: 'org/app' } })
@@ -57,4 +58,41 @@ test('looks up each version once and does not cache failures', async () => {
   assert.equal(calls, 2)
   assert.equal(second.breakingChanges[0].tag, 'v2.0')
   assert.equal(third.breakingChanges[0].tag, 'v2.0')
+})
+
+test('shares an in-flight lookup for the same version', async () => {
+  const cache = new Map()
+  let calls = 0
+  let resolveLoad
+  const load = () => {
+    calls++
+    return new Promise(resolve => { resolveLoad = resolve })
+  }
+  const first = app(), second = app()
+  const one = annotateBreakingChanges([first], { cache, load })
+  const two = annotateBreakingChanges([second], { cache, load })
+  await Promise.resolve()
+  assert.equal(calls, 1)
+  resolveLoad(release('Breaking change: config renamed'))
+  await Promise.all([one, two])
+  assert.equal(first.breakingChanges[0].tag, 'v2.0')
+  assert.equal(second.breakingChanges[0].tag, 'v2.0')
+})
+
+test('does not evict an in-flight cache entry at CACHE_MAX', async () => {
+  const cache = new Map()
+  let calls = 0, finish
+  const load = () => {
+    calls++
+    return new Promise(resolve => { finish = resolve })
+  }
+  for (let i = 0; i < 200; i++) cache.set(`settled-${i}`, { time: Date.now(), value: {} })
+  const first = app()
+  const pending = annotateBreakingChanges([first], { cache, load })
+  const second = app()
+  const duplicate = annotateBreakingChanges([second], { cache, load })
+  await Promise.resolve()
+  assert.equal(calls, 1)
+  finish(release('No changes'))
+  await Promise.all([pending, duplicate])
 })
