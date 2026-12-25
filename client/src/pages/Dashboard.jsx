@@ -88,13 +88,13 @@ const notCheckedText = n => `${n} app${n !== 1 ? 's' : ''} could not be checked`
 function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) {
   const [selected, setSelected] = useState(() => {
     const s = new Set()
-    if ((nodeData?.packages || []).length) s.add('node')
+    if (updateNames(nodeData?.packages || []).length) s.add('node')
     lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
     vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent) s.add(`vm-${v.vmid}`) })
     return s
   })
   const [includeFull, setIncludeFull] = useState(false)
-  const [nodeFull, setNodeFull] = useState(true)
+  const [nodeFull, setNodeFull] = useState(false)
   const [mode, setMode] = useState(null)
   const [running, setRunning] = useState(false)
   const [keptBackWarning, setKeptBackWarning] = useState(false)
