@@ -625,7 +625,7 @@ function NameStep({ siteName, onChange, onSave, onBack, saving }) {
 export default function Setup({ onComplete, onCancel, isAdding }) {
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [detectVmPlatforms, setDetectVmPlatforms] = useState(true)
+  const [detectVmPlatforms, setDetectVmPlatforms] = useState(false)
   const [siteName, setSiteName] = useState('')
   const [ssh, setSSH] = useState({ host: '', port: '22', username: 'pvehive', privateKey: '' })
   const [selectedLXC, setSelectedLXC] = useState([])

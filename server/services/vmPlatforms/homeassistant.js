@@ -32,21 +32,10 @@ export default {
   async check(exec) {
     const core = unwrap(await exec('ha core info --raw-json'), 'Core')
     const os = unwrap(await exec('ha os info --raw-json'), 'OS')
-    const apps = unwrap(await exec('ha addons --raw-json'), 'apps')
-    if (!Array.isArray(apps.addons)) throw new Error('Invalid Home Assistant apps list.')
     const components = [component('core', 'Core', core), component('os', 'OS', os)]
-    for (const app of apps.addons) {
-      if (!app || typeof app.slug !== 'string' || !app.slug || typeof app.name !== 'string') {
-        throw new Error('Invalid Home Assistant app information.')
-      }
-      components.push(component(`app:${app.slug}`, app.name, app))
-    }
     const pending = components.filter(c => c.status === 'pending')
-    // The summary represents the first pending component. Full details remain
-    // available in components, including when several updates are pending.
     const summary = pending[0] || components[0]
     return { status: pending.length ? 'pending' : 'current',
-      currentVersion: summary.currentVersion, newVersion: summary.newVersion,
-      summaryComponent: summary.id, summaryLabel: summary.label, components }
+      currentVersion: summary.currentVersion, newVersion: summary.newVersion, components }
   }
 }

@@ -25,10 +25,9 @@ TrueNAS interface.
 
 ## Home Assistant OS (experimental)
 
-The adapter queries the local ha CLI for Core, OS and installed apps.
-Individual pending components are reported. This has been tested on one
-Home Assistant OS installation; CLI output may differ across versions.
-Install updates in the Home Assistant interface.
+The adapter queries the local `ha` CLI for Core and OS. Pending Core and OS
+updates are reported separately. Install updates in the Home Assistant
+interface.
 
 ## Adding a platform
 
