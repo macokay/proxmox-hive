@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { platformDescriptors, resolvePlatform, checkPlatform, validatePlatformSettings, safeUpdateUrl } from '../services/vmPlatforms/index.js'
+import { platformDescriptors, detectPlatform, configuredPlatform, checkPlatform, validatePlatformSettings, safeUpdateUrl } from '../services/vmPlatforms/index.js'
 import { startHive } from './helpers/hive.js'
 import { fakeProxmox } from './helpers/proxmox.js'
 
@@ -24,7 +24,7 @@ describe('VM platform modules', () => {
         : JSON.stringify({ code: 'NORMAL', status: { new_version: { version: '27.0.1' } } })
       return { stdout, exitcode: 0, exited: 1 }
     }
-    const adapter = await resolvePlatform({ vmPlatforms: { 100: { type: 'truenas' } } }, 100, exec)
+    const adapter = configuredPlatform({ vmPlatforms: { 100: { type: 'truenas' } } }, 100)
     const result = await checkPlatform(adapter, { vmPlatforms: { 100: { updateUrl: 'https://nas.example/ui/system/update' } } }, 100, exec)
     assert.equal(result.status, 'pending')
     assert.equal(result.newVersion, '27.0.1')
@@ -33,7 +33,7 @@ describe('VM platform modules', () => {
   })
 
   it('surfaces middleware errors', async () => {
-    const adapter = await resolvePlatform({}, 100, async cmd => ({ exitcode: cmd.includes('midclt') ? 0 : 1, exited: 1 }))
+    const adapter = configuredPlatform({ vmPlatforms: { 100: { type: 'truenas' } } }, 100)
     await assert.rejects(() => checkPlatform(adapter, {}, 100, async () => ({ exitcode: 1, exited: 1 })))
   })
 })
@@ -66,10 +66,39 @@ describe('VM platform integration', () => {
     proxmox.reset()
     proxmox.state.vms = [100]
     proxmox.state.vmPlatforms = { 100: { fail: true } }
-    hive.writeSite(proxmox.port, { monitoredVMs: [100] })
+    hive.writeSite(proxmox.port, { monitoredVMs: [100], vmPlatforms: { 100: { type: 'truenas' } } })
     const result = await hive.check()
     assert.ok(result.vms[0].error)
     assert.equal(result.vms[0].platformUpdate.type, 'truenas')
     assert.ok(!proxmox.commands.some(c => c.includes('apt-get') && c.includes('qm guest exec 100')))
   })
+})
+
+it('normal Linux checks never probe appliance platforms', async () => {
+  proxmox.reset()
+  proxmox.state.vms = [101]
+  hive.writeSite(proxmox.port, { monitoredVMs: [101] })
+  await hive.check()
+  assert.ok(!proxmox.commands.some(c => c.includes('midclt') || c.includes('/usr/bin/ha')))
+})
+
+it('detects only on demand without changing stored settings', async () => {
+  proxmox.reset()
+  proxmox.state.vms = [100]
+  proxmox.state.vmPlatforms = { 100: { version: '25.10.3' } }
+  hive.writeSite(proxmox.port, { monitoredVMs: [100] })
+  const response = await hive.api('POST', '/api/sites/site-t/vms/100/detect-platform')
+  assert.equal(response.status, 200)
+  assert.equal(response.json.type, 'truenas')
+  proxmox.commands.length = 0
+  await hive.check()
+  assert.ok(!proxmox.commands.some(c => c.includes('midclt') || c.includes('/usr/bin/ha')))
+})
+
+it('rejects unsafe release note URLs returned by guests', async () => {
+  const adapter = { id: 'test', label: 'Test', check: async () => ({
+    status: 'pending', releaseNotesUrl: 'javascript:alert(1)'
+  }) }
+  const result = await checkPlatform(adapter, {}, 100, async () => {})
+  assert.equal(result.releaseNotesUrl, '')
 })

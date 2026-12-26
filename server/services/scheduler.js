@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { configuredPlatform, resolvePlatform, checkPlatform } from './vmPlatforms/index.js'
+import { configuredPlatform, detectPlatform, checkPlatform } from './vmPlatforms/index.js'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
 import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
@@ -156,7 +156,27 @@ async function getVmOstype(site, vmid) {
   return code === 0 ? parseQmOstype(stdout) : null
 }
 
-// Execute a command inside a VM via QEMU guest agent
+// Detection is only called during setup or an explicit settings action.
+export async function detectVmPlatform(site, vmid) {
+  vmid = toVmid(vmid)
+  return detectPlatform(cmd => qmGuestExecSimple(site, vmid, cmd, 30, 'sh'))
+}
+
+export async function detectInitialVmPlatforms(site) {
+  const { output, ok } = await getQMList(site)
+  if (!ok) throw new Error('Could not list VMs for platform detection.')
+  const found = {}
+  for (const [id, vm] of Object.entries(parseQMList(output))) {
+    if (vm.status !== 'running') continue
+    try {
+      const type = await detectVmPlatform(site, id)
+      if (type) found[id] = { type, updateUrl: '' }
+    } catch { /* An unavailable guest remains a standard Linux VM. */ }
+  }
+  return found
+}
+
+// Execute a command inside a VM via QEMU guest agent.
 async function qmGuestExecSimple(site, vmid, cmd, timeout = 60, shell = 'bash') {
   vmid = toVmid(vmid)
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
@@ -623,7 +643,7 @@ export async function runCheck(siteId) {
           let platform
           try {
             const exec = cmd => qmGuestExecSimple(site, vmid, cmd, 30, 'sh')
-            platform = await resolvePlatform(site, vmid, exec)
+            platform = configuredPlatform(site, vmid)
             if (platform) {
               const platformUpdate = await checkPlatform(platform, site, vmid, exec)
               results.vms.push({
@@ -730,20 +750,6 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
   const { updateApp } = await import('./appUpdater.js')
 
   // Unique key for multi-terminal routing
-  // Re-probe before any VM package operation even if the cached check is absent.
-  if (target === 'vm') {
-    try {
-      const platform = await resolvePlatform(site, vmid, cmd => qmGuestExecSimple(site, vmid, cmd, 30, 'sh'))
-      if (platform) {
-        console.warn(`[${site.name}] VM ${vmid} requires its own update interface.`)
-        return false
-      }
-    } catch (e) {
-      console.error(`[${site.name}] VM ${vmid} platform detection failed: ${e.message}`)
-      return false
-    }
-  }
-
   const updateKey = target === 'node' ? 'node' : `${target}-${vmid}`
   if (isBusy(siteId, target, vmid)) {
     console.log(`[${site.name}] ${updateKey} already has a job running, not starting another`)

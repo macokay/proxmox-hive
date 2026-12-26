@@ -8,7 +8,7 @@ import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
 } from '../services/config.js'
-import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList } from '../services/scheduler.js'
+import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList, detectVmPlatform, detectInitialVmPlatforms } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
 import { platformDescriptors, validatePlatformSettings, configuredPlatform } from '../services/vmPlatforms/index.js'
 import { getHistory, getEntry } from '../services/history.js'
@@ -362,7 +362,7 @@ router.post('/setup/list-vms', async (req, res) => {
   }
 })
 
-router.post('/setup/save', (req, res) => {
+router.post('/setup/save', async (req, res) => {
   try {
     const { name, ssh, notifications, schedule, autoUpdate } = req.body
     let monitoredLXC, monitoredVMs
@@ -380,6 +380,12 @@ router.post('/setup/save', (req, res) => {
       monitoredVMs,
       autoUpdate: autoUpdate || { groups: [] },
       lastCheck: null
+    }
+    if (req.body.detectVmPlatforms === true) {
+      try {
+        site.vmPlatforms = await detectInitialVmPlatforms(site)
+        site.monitoredVMs = Object.keys(site.vmPlatforms).map(Number)
+      } catch { /* Setup remains usable if the node cannot be queried. */ }
     }
     saveSite(site)
     initSiteScheduler(site)
@@ -420,6 +426,18 @@ router.get('/sites/:id/lxc', async (req, res) => {
 })
 
 // ─── VM list (live, for settings) ──────────────────────────────────────────────
+
+router.post('/sites/:id/vms/:vmid/detect-platform', async (req, res) => {
+  const site = getSite(req.params.id)
+  if (!site) return res.status(404).json({ error: 'Site not found' })
+  try {
+    const vmid = toVmid(req.params.vmid)
+    const type = await detectVmPlatform(site, vmid)
+    res.json({ type })
+  } catch (e) {
+    res.status(502).json({ error: e.message || 'Platform detection failed.' })
+  }
+})
 
 router.get('/sites/:id/vms', async (req, res) => {
   try {

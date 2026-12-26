@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import homeassistant from '../services/vmPlatforms/homeassistant.js'
-import { resolvePlatform } from '../services/vmPlatforms/index.js'
+import { detectPlatform } from '../services/vmPlatforms/index.js'
 
 const ok = data => ({ exited: 1, exitcode: 0, stdout: JSON.stringify({ result: 'ok', data }) })
 const info = (version, latest) => ({ version, version_latest: latest, update_available: version !== latest })
@@ -25,6 +25,6 @@ test('fails closed on missing or invalid Supervisor responses', async () => {
 })
 
 test('detects Home Assistant using the guest CLI', async () => {
-  const adapter = await resolvePlatform({}, 101, async () => ({ exited: 1, exitcode: 0 }))
-  assert.equal(adapter.id, 'homeassistant')
+  const id = await detectPlatform(async cmd => ({ exited: 1, exitcode: cmd.includes('/usr/bin/ha') ? 0 : 1 }))
+  assert.equal(id, 'homeassistant')
 })

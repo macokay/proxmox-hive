@@ -431,8 +431,9 @@ export default {
   "{label} · managed by its own interface": "{label} · styres via sin egen grænseflade",
   "Open update page ↗": "Åbn opdateringsside ↗",
   "Set the update page URL in Settings → Monitored VMs.": "Angiv opdateringssidens URL under Indstillinger → Overvågede VM'er.",
-  "QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Select a platform for appliances that manage their own updates, or use automatic detection. Untick a VM to leave it out of update checks.": "QEMU-VM'er med guest agent installeret. Linux-VM'er opdateres gennem den; Windows-VM'er vises, men tjekkes ikke. Vælg en platform til apparater, der selv håndterer opdateringer, eller brug automatisk registrering. Fjern fluebenet ved en VM for at udelade den fra opdateringstjek.",
+  "QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Select a platform for appliances that manage their own updates, or detect it once on demand. Untick a VM to leave it out of update checks.": "QEMU-VM'er med guest agent installeret. Linux-VM'er opdateres gennem den; Windows-VM'er vises, men tjekkes ikke. Vælg en platform til apparater, der selv håndterer opdateringer, eller registrer den efter behov. Fjern fluebenet ved en VM for at udelade den fra opdateringstjek.",
   "Update platform": "Opdateringsplatform",
-  "Auto / standard Linux": "Auto / standard Linux",
+  "Standard Linux": "Standard Linux",
+  "Detect platform": "Registrer platform",
   "Update page URL (optional)": "Opdateringssidens URL (valgfrit)",
 }

@@ -1,16 +1,8 @@
-import { readdir } from 'node:fs/promises'
+import truenas from './truenas.js'
+import homeassistant from './homeassistant.js'
 
-// Only modules shipped in this directory are loaded. No user-supplied code is evaluated.
-const modules = new Map()
-const files = (await readdir(new URL('.', import.meta.url))).filter(f => f.endsWith('.js') && f !== 'index.js').sort()
-for (const file of files) {
-  const { default: adapter } = await import(new URL(file, import.meta.url))
-  if (!adapter || !/^[a-z][a-z0-9-]*$/.test(adapter.id) || typeof adapter.label !== 'string' ||
-      typeof adapter.check !== 'function' || modules.has(adapter.id)) {
-    throw new Error(`Invalid VM platform module: ${file}`)
-  }
-  modules.set(adapter.id, adapter)
-}
+// Registration is explicit. Guest checks never load code from a directory.
+const modules = new Map([truenas, homeassistant].map(adapter => [adapter.id, adapter]))
 
 export function platformDescriptors() {
   return [...modules.values()].map(({ id, label, updatePath }) => ({ id, label, updatePath }))
@@ -44,12 +36,10 @@ export function validatePlatformSettings(value) {
   return result
 }
 
-// Explicit selection wins. Otherwise ask each shipped adapter to identify itself.
-export async function resolvePlatform(site, vmid, exec) {
-  const explicit = configuredPlatform(site, vmid)
-  if (explicit) return explicit
+// Called only by the explicit detection action or during initial setup.
+export async function detectPlatform(exec) {
   for (const adapter of modules.values()) {
-    if (adapter.probe && await adapter.probe(exec)) return adapter
+    if (adapter.probe && await adapter.probe(exec)) return adapter.id
   }
   return null
 }
@@ -58,6 +48,7 @@ export async function checkPlatform(adapter, site, vmid, exec) {
   const result = await adapter.check(exec)
   return {
     ...result,
+    releaseNotesUrl: safeUpdateUrl(result.releaseNotesUrl),
     type: adapter.id,
     label: adapter.label,
     updateUrl: safeUpdateUrl(site.vmPlatforms?.[String(vmid)]?.updateUrl)

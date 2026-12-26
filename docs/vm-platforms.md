@@ -1,42 +1,39 @@
 # VM platform adapters
 
-Hive checks standard Linux VMs using its existing apt workflow. Appliances
-can instead use read-only platform adapters in
-`server/services/vmPlatforms/`. TrueNAS is the first adapter.
+Hive is designed for Linux and Proxmox. Appliance VMs receive read-only
+version notices and an optional link to their own update interface. Hive
+never installs appliance updates or reboots these VMs.
+
+Standard Linux is the default and uses the existing apt workflow. During
+initial setup, the optional one-time scan selects and monitors supported
+appliances found in running VMs. In Settings, **Detect platform** runs the
+same scan for one VM. Save settings to keep the result. Normal checks and
+updates do not run platform detection. If detection fails, the existing
+selection remains unchanged.
+
+Enable the QEMU Guest Agent and ensure it responds. Configure the platform
+under **Settings → Monitored VMs** and optionally enter the full URL of its
+update page. Hive does not need separate appliance credentials.
 
 ## TrueNAS
 
-Enable QEMU Guest Agent on the VM and ensure it responds. In
-**Settings → VM update platforms**, select TrueNAS for the VM and optionally
-enter the full URL of its update page, for example
-`https://nas.example/ui/system/update`. Save and run a check.
+The adapter queries midclt call system.version and midclt call update.status.
+The latter may use cached middleware information. Install updates in the
+TrueNAS interface.
 
-The adapter queries `midclt call system.version` and
-`midclt call update.status` through the guest agent. The status reflects
-TrueNAS's available update information and configured profile. A status
-query may reflect cached middleware information; it does not force a refresh
-or change the update profile. Updates must be installed from the TrueNAS UI.
-Hive does not run apt or install packages on a detected or configured
-TrueNAS VM. A failed middleware query is reported as an error.
+## Home Assistant OS (experimental)
 
-Automatic detection asks each adapter's probe. The TrueNAS probe checks for
-`midclt`; explicit selection is recommended if detection is ambiguous. A
-configured URL is optional and is opened in the user's browser. Hive does
-not fetch that URL or store TrueNAS credentials.
+The adapter queries the local ha CLI for Core, OS and installed apps.
+Individual pending components are reported. This has been tested on one
+Home Assistant OS installation; CLI output may differ across versions.
+Install updates in the Home Assistant interface.
 
 ## Adding a platform
 
-Add a JavaScript file next to `truenas.js` exporting a default object with:
-
-- `id` and `label` for identification and the settings UI.
-- `updatePath`, an optional suggested path for the settings URL.
-- `probe(exec)`, an optional read-only identification function returning a boolean.
-- `check(exec)`, a read-only function returning `status` (`pending` or
-  `current`), `currentVersion` and `newVersion`.
-
-The controller loads modules shipped in that directory at startup. The
-`exec` function runs a fixed command through the VM's QEMU Guest Agent and
-returns stdout, stderr, exitcode and exited. Never interpolate untrusted
-configuration into commands. Throw on errors so Hive does not fall back to
-apt for an identified platform. Adapters only report updates and optionally
-link to the configured update page. They cannot install or reboot a VM.
+Add an adapter in server/services/vmPlatforms/ and register it explicitly
+in index.js. An adapter exports id, label, an optional updatePath,
+a read-only probe(exec) returning a boolean, and a read-only check(exec)
+returning status, currentVersion and newVersion. The exec function
+runs fixed commands through the QEMU Guest Agent. Throw on query errors.
+Never interpolate guest or user input into commands. Optional release-note
+URLs are restricted to HTTP and HTTPS without embedded credentials.
