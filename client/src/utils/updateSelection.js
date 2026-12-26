@@ -41,3 +41,9 @@ export function countUpdates(node, lxcData = [], vmData = []) {
   }
 }
 
+// Only an explicit `true` skips the confirmation. A click handler passed straight
+// to onClick receives the event object, which is truthy.
+export function needsBreakingConfirmation(breakingNames, force = false) {
+  return breakingNames.length > 0 && force !== true
+}
+

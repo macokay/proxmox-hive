@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, countUpdates } from '../src/utils/updateSelection.js'
+import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, needsBreakingConfirmation, countUpdates } from '../src/utils/updateSelection.js'
 
 const packages = [{ name: 'curl' }, { name: 'kernel', keptBack: true }]
 const apps = [{ name: 'custom:app' }]
@@ -42,5 +42,14 @@ test('global counts split standard updates from held-back ones', () => {
 
 test('global counts are zero without a check', () => {
   assert.deepEqual(countUpdates(undefined), { standardUpdates: 0, allUpdates: 0, keptBackCount: 0 })
+})
+
+test('breaking changes need a confirmation that only an explicit true skips', () => {
+  assert.equal(needsBreakingConfirmation([]), false)
+  assert.equal(needsBreakingConfirmation(['App']), true)
+  assert.equal(needsBreakingConfirmation(['App'], false), true)
+  assert.equal(needsBreakingConfirmation(['App'], true), false)
+  // A click event passed as the argument must not count as a confirmation.
+  assert.equal(needsBreakingConfirmation(['App'], { type: 'click' }), true)
 })
 

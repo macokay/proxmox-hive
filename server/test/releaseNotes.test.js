@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { validNotesRequest, selectNotes, warningTerms } from '../services/releaseNotes.js'
+import { validNotesRequest, selectNotes, hasBreakingChanges, getReleaseNotes } from '../services/releaseNotes.js'
 
 describe('release notes', () => {
   const request = { repo: 'blakeblackshear/frigate', from: '0.18.2', to: 'v0.18.4' }
@@ -21,8 +21,34 @@ describe('release notes', () => {
     assert.equal(result.incomplete, true)
     assert.equal(result.releases[0].tag_name, 'v1.0.0')
   })
-  it('marks possible migration instructions as advisory', () => {
-    assert.deepEqual(warningTerms('Breaking Changes: migration required'), ['breaking change', 'migration'])
-    assert.deepEqual(warningTerms('Bug fixes'), [])
+  it('marks possible breaking changes as advisory', () => {
+    assert.equal(hasBreakingChanges('Breaking Changes: migration required'), true)
+    assert.equal(hasBreakingChanges('Bug fixes'), false)
+  })
+  it('ignores empty breaking sections before Setext headings', () => {
+    assert.equal(hasBreakingChanges('## Breaking changes\n\nImprovements\n------------\n- Faster startup'), false)
+    assert.equal(hasBreakingChanges('Breaking changes\n----------------\n\nImprovements\n============\n- Faster startup'), false)
+    assert.equal(hasBreakingChanges('Breaking changes\n----------------\n- Removed API'), true)
+    assert.equal(hasBreakingChanges('Breaking changes\n================\nNone'), false)
+  })
+  it('does not cache partial results when a releases page fails', async () => {
+    const originalFetch = globalThis.fetch
+    let calls = 0
+    globalThis.fetch = async url => {
+      calls++
+      if (calls === 2) throw new Error('temporary page failure')
+      const body = url.includes('/tags/')
+        ? { tag_name: 'v0.18.4', body: 'Target' }
+        : [{ tag_name: 'v0.18.4', body: 'Target' }, { tag_name: 'v0.18.3', body: 'Intermediate' }]
+      return { ok: true, body: (async function * () { yield Buffer.from(JSON.stringify(body)) })() }
+    }
+    try {
+      await assert.rejects(getReleaseNotes({ ...request, repo: 'test/retry-page-failure' }), /temporary page failure/)
+      const recovered = await getReleaseNotes({ ...request, repo: 'test/retry-page-failure' })
+      assert.deepEqual(recovered.releases.map(r => r.tag), ['v0.18.4', 'v0.18.3'])
+      assert.equal(calls, 4)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 })

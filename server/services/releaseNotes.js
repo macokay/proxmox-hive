@@ -26,9 +26,35 @@ export function selectNotes(releases, { from, to, tagPrefix = '' }) {
   return { releases: result.slice(0, 10), incomplete: incomplete || result.length > 10 }
 }
 
-export function warningTerms(body = '') {
-  return ['breaking change', 'migration', 'migrate', 'deprecated', 'manual action', 'incompatible']
-    .filter(term => body.toLowerCase().includes(term))
+// Release authors use both headings and inline descriptions. Ignore explicit
+// negative statements, including the common "Breaking changes: None".
+export function hasBreakingChanges(body = '') {
+  if (typeof body !== 'string') return false
+  const raw = body.split(/\r?\n/)
+  const lines = raw.map(line => line
+    .replace(/^\s*(?:#{1,6}\s*|[-*+]\s+|>\s*)/, '')
+    .replace(/[*_`]/g, '').trim())
+  const term = /\b(?:breaking\s+changes?|backwards?[- ]incompatible(?:\s+changes?)?|incompatible\s+changes?)\b/i
+  const empty = /^(?:none|no(?:\s+(?:known\s+)?(?:breaking\s+)?changes?)?|nil|n\/a|not applicable|there are none)[.!\s]*$/i
+  const negative = /\b(?:no|without|zero|not\s+any)\s+(?:known\s+)?(?:breaking\s+changes?|incompatible\s+changes?)\b/i
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!term.test(line) || negative.test(line)) continue
+    const remainder = line.replace(term, '').replace(/^[\s:：–—⚠️🚨-]+|[\s:：–—-]+$/gu, '')
+    if (empty.test(remainder)) continue
+    if (remainder) return true
+    // An empty heading alone is insufficient.
+    for (let j = i + 1; j < lines.length; j++) {
+      if (/^\s*#{1,6}\s/.test(raw[j])) break
+      if (/^ {0,3}(?:=+|-+)[ \t]*$/.test(raw[j])) continue
+      if (lines[j] && j + 1 < raw.length &&
+          /^ {0,3}(?:=+|-+)[ \t]*$/.test(raw[j + 1])) break
+      if (!lines[j]) continue
+      if (empty.test(lines[j])) break
+      return true
+    }
+  }
+  return false
 }
 
 const cache = new Map()
@@ -61,9 +87,7 @@ export async function getReleaseNotes(input) {
   const releases = [target]
   let exhausted = false
   for (let page = 1; page <= 3; page++) {
-    let list
-    try { list = await github(base + '?per_page=100&page=' + page) }
-    catch { break }
+    const list = await github(base + '?per_page=100&page=' + page)
     if (!Array.isArray(list)) throw new Error('Invalid GitHub releases response.')
     for (const release of list) {
       if (!releases.some(r => r.tag_name === release.tag_name)) releases.push(release)
@@ -76,7 +100,7 @@ export async function getReleaseNotes(input) {
     releases: selection.releases.map(r => {
       const body = typeof r.body === 'string' ? r.body : ''
       return { tag: r.tag_name, url: 'https://github.com/' + request.repo + '/releases/tag/' + encodeURIComponent(r.tag_name),
-        body: body.slice(0, 60000), truncated: body.length > 60000, warnings: warningTerms(body) }
+        body: body.slice(0, 60000), truncated: body.length > 60000, breaking: hasBreakingChanges(body) }
     })
   }
   if (cache.size >= 100) cache.delete(cache.keys().next().value)
