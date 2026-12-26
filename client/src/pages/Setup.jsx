@@ -674,7 +674,7 @@ export default function Setup({ onComplete, onCancel, isAdding }) {
           {step === 3 && <div className="mb-4">
             <label className="flex items-start gap-2 text-sm text-muted">
               <input type="checkbox" checked={detectVmPlatforms} onChange={e => setDetectVmPlatforms(e.target.checked)} />
-              <span>Detect supported appliances in running VMs once during setup and monitor those found. You can change this in Settings.</span>
+              <span>{t('Detect supported appliances in running VMs once during setup and monitor those found. You can change this in Settings.')}</span>
             </label>
           </div>}
           {step === 3 && <NameStep siteName={siteName} onChange={setSiteName} onSave={save} onBack={() => setStep(2)} saving={saving} />}

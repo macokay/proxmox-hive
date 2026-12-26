@@ -10,7 +10,7 @@ import {
 } from '../services/config.js'
 import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList, detectVmPlatform, detectInitialVmPlatforms, suggestVmUpdateUrl } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
-import { platformDescriptors, validatePlatformSettings, configuredPlatform } from '../services/vmPlatforms/index.js'
+import { platformDescriptors, platformById, validatePlatformSettings, configuredPlatform } from '../services/vmPlatforms/index.js'
 import { getHistory, getEntry } from '../services/history.js'
 import { isKeepDays, MAX_KEEP_DAYS, hasSnapshot, listSnapshots } from '../services/snapshots.js'
 import { offboardScript } from '../services/offboard.js'
@@ -220,6 +220,37 @@ router.patch('/sites/:id', async (req, res) => {
         }
       }
       lastCheck.vms = (lastCheck.vms || []).filter(v => monitoredSet.has(v.vmid))
+    }
+
+    // Reconcile lastCheck.vms for VMs whose platform setting changed
+    if (lastCheck && incoming.vmPlatforms !== undefined) {
+      const oldPlatforms = existing.vmPlatforms || {}
+      const newPlatforms = incoming.vmPlatforms
+      for (const key of new Set([...Object.keys(oldPlatforms), ...Object.keys(newPlatforms)])) {
+        const previous = oldPlatforms[key]
+        const next = newPlatforms[key]
+        const oldType = previous?.type || null
+        const newType = next?.type || null
+        const vm = (lastCheck.vms || []).find(v => v.vmid === Number(key))
+        if (!vm) continue
+        if (oldType !== newType) {
+          const platform = newType ? platformById(newType) : null
+          if (platform) {
+            vm.platformUpdate = {
+              type: platform.id, label: platform.label, status: 'unknown',
+              updateUrl: next.updateUrl || ''
+            }
+          } else {
+            delete vm.platformUpdate
+          }
+          vm.updates = 0
+          vm.packages = []
+          vm.pending = true
+          delete vm.error
+        } else if (oldType && (previous?.updateUrl || '') !== (next?.updateUrl || '') && vm.platformUpdate) {
+          vm.platformUpdate.updateUrl = next?.updateUrl || ''
+        }
+      }
     }
 
     const updated = { ...existing, ...incoming, knownLXC, lastCheck }

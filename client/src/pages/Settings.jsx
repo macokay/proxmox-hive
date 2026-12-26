@@ -510,7 +510,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
   const [vmError, setVmError] = useState(null)
   const [platforms, setPlatforms] = useState([])
   const [detectingPlatforms, setDetectingPlatforms] = useState(false)
-  const [detectionMessage, setDetectionMessage] = useState('')
+  const [detectionResult, setDetectionResult] = useState(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -575,7 +575,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
 
   async function detectAllPlatforms() {
     setDetectingPlatforms(true)
-    setDetectionMessage('')
+    setDetectionResult(null)
     const running = vmList.filter(vm => vm.status === 'running')
     const results = []
     let failed = 0
@@ -603,7 +603,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       }
       return { ...prev, vmPlatforms, monitoredVMs: [...monitored] }
     })
-    setDetectionMessage(`Detected ${results.length} of ${running.length} running VMs.${failed ? ` ${failed} could not be checked.` : ''} Review the fields and save settings.`)
+    setDetectionResult({ detected: results.length, total: running.length, failed })
     setDetectingPlatforms(false)
   }
 
@@ -732,7 +732,15 @@ function SiteSettings({ site, onSaved, onDeleted }) {
         <div className="mb-3 space-y-2">
           <button type="button" className="btn-primary text-sm" disabled={detectingPlatforms || vmLoading || !vmList.some(vm => vm.status === 'running')}
             onClick={detectAllPlatforms}>{detectingPlatforms ? t('Detecting platforms…') : t('Detect all platforms')}</button>
-          {detectionMessage && <p className="text-xs text-muted" role="status">{t(detectionMessage)}</p>}
+          {detectionResult && (
+            <p className="text-xs text-muted" role="status">
+              {t('Detected {detected} of {total} running VMs.{failed} Review the fields and save settings.', {
+                detected: detectionResult.detected,
+                total: detectionResult.total,
+                failed: detectionResult.failed ? ` ${t('{failed} could not be checked.', { failed: detectionResult.failed })}` : ''
+              })}
+            </p>
+          )}
         </div>
         <ContainerList
           items={vmList}

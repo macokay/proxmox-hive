@@ -26,11 +26,14 @@ export default {
     if (result.exitcode !== 0 || !result.exited) throw new Error('TrueNAS update status query failed.')
     let data
     try { data = JSON.parse(result.stdout) } catch { throw new Error('Invalid TrueNAS update status response.') }
-    if (data?.code !== 'NORMAL' || !data.status) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) ||
+        data.code !== 'NORMAL' || !data.status || typeof data.status !== 'object' ||
+        Array.isArray(data.status)) {
       throw new Error('TrueNAS update status is unavailable.')
     }
-    const next = data.status.new_version
-    if (next != null && (typeof next.version !== 'string' || !next.version || next.version.length > 128)) {
+    const next = data.status.new_version ?? null
+    if (next != null && (typeof next !== 'object' || Array.isArray(next) ||
+        typeof next.version !== 'string' || !next.version || next.version.length > 128)) {
       throw new Error('Invalid TrueNAS available version.')
     }
     return {

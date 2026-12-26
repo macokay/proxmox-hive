@@ -5,6 +5,8 @@ export const isLanguage = code => LANGUAGES.includes(code)
 
 const da = {
   'Possible breaking changes: {names}': 'Mulige ændringer, der kan give problemer: {names}',
+  'Pending components: {components}': 'Afventende komponenter: {components}',
+  '{name} ({kind} {vmid}): {components}': '{name} ({kind} {vmid}): {components}',
   'Proxmox node: {n}': 'Proxmox-node: {n}',
   'and {n} more': 'og {n} flere',
   '{site}: {n} update available': '{site}: {n} opdatering tilgængelig',
