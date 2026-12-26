@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, needsBreakingConfirmation } from '../src/utils/updateSelection.js'
+import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, needsBreakingConfirmation, countUpdates } from '../src/utils/updateSelection.js'
 
 const packages = [{ name: 'curl' }, { name: 'kernel', keptBack: true }]
 const apps = [{ name: 'custom:app' }]
@@ -28,6 +28,20 @@ test('update labels distinguish all, partial and empty selections', () => {
   assert.equal(updateButtonLabel(3, 3), '↑ Update all')
   assert.equal(updateButtonLabel(2, 3), '↑ Update selected')
   assert.equal(updateButtonLabel(0, 3), '↑ Update selected')
+})
+
+test('global counts split standard updates from held-back ones', () => {
+  const node = { packages: [{ name: 'a' }, { name: 'b', keptBack: true }] }
+  const lxc = [
+    { running: true, packages: [{ name: 'c' }, { name: 'd', keptBack: true }], appUpdates: [{ name: 'app' }] },
+    { running: false, packages: [{ name: 'e' }, { name: 'f', keptBack: true }] },
+  ]
+  const vms = [{ running: true, packages: [{ name: 'g' }] }, { running: true, noAgent: true, packages: [{ name: 'h' }] }]
+  assert.deepEqual(countUpdates(node, lxc, vms), { standardUpdates: 4, allUpdates: 6, keptBackCount: 2 })
+})
+
+test('global counts are zero without a check', () => {
+  assert.deepEqual(countUpdates(undefined), { standardUpdates: 0, allUpdates: 0, keptBackCount: 0 })
 })
 
 test('breaking changes need a confirmation that only an explicit true skips', () => {

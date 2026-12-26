@@ -5,7 +5,7 @@ import LXCCard from '../components/LXCCard.jsx'
 import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
-import { standardLxcSelection, updateNames, needsBreakingConfirmation } from '../utils/updateSelection.js'
+import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates } from '../utils/updateSelection.js'
 
 function formatRelative(ts, now = Date.now()) {
   if (!ts) return null
@@ -85,17 +85,18 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
 const unknownAppCount = lc => (lc?.lxc || []).reduce((a, l) => a + (l.appStatuses || []).filter(s => s.status === 'unknown').length, 0)
 const notCheckedText = n => `${n} app${n !== 1 ? 's' : ''} could not be checked`
 
-function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) {
+function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standard', onClose, onUpdate }) {
+  const initialFull = initialMode === 'all'
   const [selected, setSelected] = useState(() => {
     const s = new Set()
-    if (updateNames(nodeData?.packages || []).length) s.add('node')
-    lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
+    if (updateNames(nodeData?.packages || [], [], initialFull).length) s.add('node')
+    lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates, initialFull).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
     vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent) s.add(`vm-${v.vmid}`) })
     return s
   })
-  const [includeFull, setIncludeFull] = useState(false)
-  const [nodeFull, setNodeFull] = useState(false)
-  const [mode, setMode] = useState(null)
+  const [includeFull, setIncludeFull] = useState(initialFull)
+  const [nodeFull, setNodeFull] = useState(initialFull)
+  const [mode, setMode] = useState(initialMode)
   const [running, setRunning] = useState(false)
   const [keptBackWarning, setKeptBackWarning] = useState(false)
 
@@ -333,7 +334,7 @@ function TerminalPanel({ term, onClose }) {
 // ─── Single Site View ──────────────────────────────────────────────────────────
 
 function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
-  const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [updateModalMode, setUpdateModalMode] = useState(null)
   const [selectedCards, setSelectedCards] = useState(new Set())
   const [batchKeptBackWarning, setBatchKeptBackWarning] = useState(false)
 
@@ -349,6 +350,9 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const nodeData = site.lastCheck?.node
   const lxcData = site.lastCheck?.lxc || []
   const vmData = site.lastCheck?.vms || []
+
+  // Only running targets can actually be selected and updated.
+  const { standardUpdates, allUpdates, keptBackCount } = countUpdates(nodeData, lxcData, vmData)
   const totalUpdates = (nodeData?.updates || 0)
     + lxcData.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
     + vmData.reduce((a, v) => a + (v.packages?.length || 0), 0)
@@ -409,18 +413,19 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
 
   return (
     <div>
-      {showUpdateModal && (
+      {updateModalMode && (
         <UpdateSelectionModal
           nodeData={nodeData}
           lxcData={lxcData}
           vmData={vmData}
-          onClose={() => setShowUpdateModal(false)}
+          initialMode={updateModalMode}
+          onClose={() => setUpdateModalMode(null)}
           onUpdate={(target, vmid, packages) => onUpdate(site.id, target, vmid, packages)}
         />
       )}
 
       {!checking && site.lastCheck && (
-        <div className={`card px-5 py-4 mb-8 flex items-center gap-4 fade-up ${totalUpdates > 0 ? 'border-accent/30' : ''}`}>
+        <div className={`card px-5 py-4 mb-8 flex flex-wrap items-center gap-4 fade-up ${totalUpdates > 0 ? 'border-accent/30' : ''}`}>
           <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : checkIncomplete ? '/cross.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
@@ -430,11 +435,22 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
             {unknownApps > 0 && <div className="text-xs text-warning mt-0.5">{notCheckedText(unknownApps)}</div>}
             <div className="text-xs text-muted mt-0.5">Next check: {site.schedule?.times?.join(' and ')}</div>
           </div>
-          {totalUpdates > 0 && (
-            <button className="btn-primary text-xs" disabled={Object.keys(activeUpdates).length > 0}
-              onClick={() => setShowUpdateModal(true)}>
-              ↑ Update all ({totalUpdates})
-            </button>
+          {allUpdates > 0 && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {keptBackCount > 0 && (
+                <button className="btn-primary text-xs whitespace-nowrap" disabled={Object.keys(activeUpdates).length > 0 || standardUpdates === 0}
+                  title="Exclude packages requiring full-upgrade"
+                  onClick={() => setUpdateModalMode('standard')}>
+                  ↑ Update standard ({standardUpdates})
+                </button>
+              )}
+              <button className={`text-xs whitespace-nowrap ${keptBackCount > 0 ? 'px-3 py-2 rounded-md border border-warning/40 bg-warning/10 text-warning hover:bg-warning/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed' : 'btn-primary'}`}
+                disabled={Object.keys(activeUpdates).length > 0}
+                title={keptBackCount > 0 ? 'Includes packages requiring full-upgrade' : undefined}
+                onClick={() => setUpdateModalMode('all')}>
+                {keptBackCount > 0 ? '⚠' : '↑'} Update all ({allUpdates})
+              </button>
+            </div>
           )}
         </div>
       )}
