@@ -1,4 +1,6 @@
 import cron from 'node-cron'
+import { configuredPlatform, detectPlatform, checkPlatform, platformById } from './vmPlatforms/index.js'
+import { suggestUpdateUrl } from './vmPlatforms/suggestUrl.js'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
 import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
@@ -155,14 +157,47 @@ async function getVmOstype(site, vmid) {
   return code === 0 ? parseQmOstype(stdout) : null
 }
 
-// Execute a command inside a VM via QEMU guest agent
-async function qmGuestExecSimple(site, vmid, cmd, timeout = 60) {
+// Detection is only called during setup or an explicit settings action.
+export async function detectVmPlatform(site, vmid) {
+  vmid = toVmid(vmid)
+  return detectPlatform(cmd => qmGuestExecSimple(site, vmid, cmd, 30, 'sh'))
+}
+
+export async function suggestVmUpdateUrl(site, vmid, type) {
+  vmid = toVmid(vmid)
+  const platform = platformById(type)
+  if (!platform) return ''
+  try {
+    const prefix = !site.ssh.username || site.ssh.username === 'root' ? '' : 'sudo '
+    const { stdout, code } = await siteExec(site, `${prefix}qm guest cmd ${vmid} network-get-interfaces`, 15000)
+    if (code !== 0) return ''
+    const data = JSON.parse(stdout)
+    return suggestUpdateUrl(data?.return || data, platform)
+  } catch { return '' }
+}
+
+export async function detectInitialVmPlatforms(site) {
+  const { output, ok } = await getQMList(site)
+  if (!ok) throw new Error('Could not list VMs for platform detection.')
+  const found = {}
+  for (const [id, vm] of Object.entries(parseQMList(output))) {
+    if (vm.status !== 'running') continue
+    try {
+      const type = await detectVmPlatform(site, id)
+      if (type) found[id] = { type, updateUrl: await suggestVmUpdateUrl(site, id, type) }
+    } catch { /* An unavailable guest remains a standard Linux VM. */ }
+  }
+  return found
+}
+
+// Execute a command inside a VM via QEMU guest agent.
+async function qmGuestExecSimple(site, vmid, cmd, timeout = 60, shell = 'bash') {
   vmid = toVmid(vmid)
   const isRoot = !site.ssh.username || site.ssh.username === 'root'
   const prefix = isRoot ? '' : 'sudo '
   // Escape single quotes in cmd for embedding in shell string
   const escaped = cmd.replace(/'/g, `'\\''`)
-  const fullCmd = `${prefix}qm guest exec ${vmid} --timeout ${timeout} -- bash -c '${escaped}'`
+  const fullCmd = `${prefix}qm guest exec ${vmid} --timeout ${timeout} -- ${shell} -c '${escaped}'`
   const { stdout, stderr, code } = await siteExec(site, fullCmd)
   if (code !== 0 && !stdout.trim()) {
     throw new Error(stderr.trim() || `qm guest exec exited with code ${code}`)
@@ -617,6 +652,29 @@ export async function runCheck(siteId) {
             continue
           }
 
+          // Platform adapters own the whole VM and never use apt for installation.
+          // A failed platform check must not fall through to the package manager.
+          let platform
+          try {
+            const exec = cmd => qmGuestExecSimple(site, vmid, cmd, 30, 'sh')
+            platform = configuredPlatform(site, vmid)
+            if (platform) {
+              const platformUpdate = await checkPlatform(platform, site, vmid, exec)
+              results.vms.push({
+                vmid, name: vmInfo.name, running: true, packages: [],
+                updates: platformUpdate.status === 'pending' ? (platformUpdate.components?.filter(c => c.status === 'pending').length || 1) : 0, platformUpdate
+              })
+              continue
+            }
+          } catch (e) {
+            results.vms.push({
+              vmid, name: vmInfo.name, updates: 0, packages: [], running: true,
+              ...(platform ? { platformUpdate: { type: platform.id, label: platform.label, status: 'unknown' } } : {}),
+              error: `VM platform check failed: ${e.message}`
+            })
+            continue
+          }
+
           let vmPackages
           try {
             const vmRes = await qmGuestExecSimple(site, vmid,
@@ -652,7 +710,7 @@ export async function runCheck(siteId) {
 
   const totalUpdates = results.node.updates
     + results.lxc.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-    + results.vms.reduce((a, v) => a + (v.packages?.length || 0), 0)
+    + results.vms.reduce((a, v) => a + (v.updates || 0), 0)
 
   // Everything that could not be checked. A check with any of these in it must
   // never be reported as "all up to date".
@@ -673,7 +731,7 @@ export async function runCheck(siteId) {
         return breakingChanges.length ? { breakingChanges } : {}
       })(),
       lxcUpdates: results.lxc.map(l => ({ ...l, updates: (l.packages?.length || 0) + (l.appUpdates?.length || 0) })),
-      vmUpdates: results.vms.map(v => ({ ...v, updates: v.packages?.length || 0 }))
+      vmUpdates: results.vms.map(v => ({ ...v, updates: v.updates || 0 }))
     })
   }
   // Which channels get these two is decided per channel, inside notify()
@@ -697,6 +755,12 @@ export async function runTargetUpdate(siteId, target, vmid, targetLabel, appUpda
   const site = getSite(siteId)
   if (!site) return false
   if (target !== 'node') vmid = toVmid(vmid)
+  // Reject package upgrades for managed appliances, including scheduled groups.
+  if (target === 'vm' && (configuredPlatform(site, vmid) ||
+      site.lastCheck?.vms?.some(v => v.vmid === vmid && v.platformUpdate))) {
+    console.warn(`[${site.name}] VM ${vmid} is managed through its platform UI.`)
+    return false
+  }
   const { updateApp } = await import('./appUpdater.js')
 
   // Unique key for multi-terminal routing

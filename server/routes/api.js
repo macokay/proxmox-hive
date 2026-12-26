@@ -8,8 +8,9 @@ import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
 } from '../services/config.js'
-import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList } from '../services/scheduler.js'
+import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList, detectVmPlatform, detectInitialVmPlatforms, suggestVmUpdateUrl } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
+import { platformDescriptors, platformById, validatePlatformSettings, configuredPlatform } from '../services/vmPlatforms/index.js'
 import { getHistory, getEntry } from '../services/history.js'
 import { isKeepDays, MAX_KEEP_DAYS, hasSnapshot, listSnapshots } from '../services/snapshots.js'
 import { offboardScript } from '../services/offboard.js'
@@ -122,6 +123,8 @@ router.get('/config/status', (req, res) => {
   res.json({ configured: isConfigured() })
 })
 
+router.get('/vm-platforms', (req, res) => res.json({ platforms: platformDescriptors() }))
+
 // ─── Sites ────────────────────────────────────────────────────────────────────
 
 router.get('/sites', (req, res) => {
@@ -144,6 +147,7 @@ router.patch('/sites/:id', async (req, res) => {
       if (incoming.monitoredLXC !== undefined) incoming.monitoredLXC = toVmidList(incoming.monitoredLXC)
       if (incoming.monitoredVMs !== undefined) incoming.monitoredVMs = toVmidList(incoming.monitoredVMs)
       if (incoming.snapshotTargets !== undefined) incoming.snapshotTargets = toVmidList(incoming.snapshotTargets)
+      if (incoming.vmPlatforms !== undefined) incoming.vmPlatforms = validatePlatformSettings(incoming.vmPlatforms)
     } catch (e) { return res.status(400).json({ error: e.message }) }
     if (incoming.snapshotKeepDays !== undefined && !isKeepDays(incoming.snapshotKeepDays)) {
       return res.status(400).json({ error: `Snapshots are kept for 1 to ${MAX_KEEP_DAYS} days` })
@@ -216,6 +220,37 @@ router.patch('/sites/:id', async (req, res) => {
         }
       }
       lastCheck.vms = (lastCheck.vms || []).filter(v => monitoredSet.has(v.vmid))
+    }
+
+    // Reconcile lastCheck.vms for VMs whose platform setting changed
+    if (lastCheck && incoming.vmPlatforms !== undefined) {
+      const oldPlatforms = existing.vmPlatforms || {}
+      const newPlatforms = incoming.vmPlatforms
+      for (const key of new Set([...Object.keys(oldPlatforms), ...Object.keys(newPlatforms)])) {
+        const previous = oldPlatforms[key]
+        const next = newPlatforms[key]
+        const oldType = previous?.type || null
+        const newType = next?.type || null
+        const vm = (lastCheck.vms || []).find(v => v.vmid === Number(key))
+        if (!vm) continue
+        if (oldType !== newType) {
+          const platform = newType ? platformById(newType) : null
+          if (platform) {
+            vm.platformUpdate = {
+              type: platform.id, label: platform.label, status: 'unknown',
+              updateUrl: next.updateUrl || ''
+            }
+          } else {
+            delete vm.platformUpdate
+          }
+          vm.updates = 0
+          vm.packages = []
+          vm.pending = true
+          delete vm.error
+        } else if (oldType && (previous?.updateUrl || '') !== (next?.updateUrl || '') && vm.platformUpdate) {
+          vm.platformUpdate.updateUrl = next?.updateUrl || ''
+        }
+      }
     }
 
     const updated = { ...existing, ...incoming, knownLXC, lastCheck }
@@ -358,7 +393,7 @@ router.post('/setup/list-vms', async (req, res) => {
   }
 })
 
-router.post('/setup/save', (req, res) => {
+router.post('/setup/save', async (req, res) => {
   try {
     const { name, ssh, notifications, schedule, autoUpdate } = req.body
     let monitoredLXC, monitoredVMs
@@ -376,6 +411,12 @@ router.post('/setup/save', (req, res) => {
       monitoredVMs,
       autoUpdate: autoUpdate || { groups: [] },
       lastCheck: null
+    }
+    if (req.body.detectVmPlatforms === true) {
+      try {
+        site.vmPlatforms = await detectInitialVmPlatforms(site)
+        site.monitoredVMs = Object.keys(site.vmPlatforms).map(Number)
+      } catch { /* Setup remains usable if the node cannot be queried. */ }
     }
     saveSite(site)
     initSiteScheduler(site)
@@ -416,6 +457,19 @@ router.get('/sites/:id/lxc', async (req, res) => {
 })
 
 // ─── VM list (live, for settings) ──────────────────────────────────────────────
+
+router.post('/sites/:id/vms/:vmid/detect-platform', async (req, res) => {
+  const site = getSite(req.params.id)
+  if (!site) return res.status(404).json({ error: 'Site not found' })
+  try {
+    const vmid = toVmid(req.params.vmid)
+    const type = await detectVmPlatform(site, vmid)
+    const updateUrl = type ? await suggestVmUpdateUrl(site, vmid, type) : ''
+    res.json({ type, updateUrl })
+  } catch (e) {
+    res.status(502).json({ error: e.message || 'Platform detection failed.' })
+  }
+})
 
 router.get('/sites/:id/vms', async (req, res) => {
   try {
@@ -464,6 +518,10 @@ router.post('/sites/:id/update', async (req, res) => {
   } catch (e) { return res.status(400).json({ error: e.message }) }
   const site = getSite(req.params.id)
   if (!site) return res.status(404).json({ error: 'Site not found' })
+  if (target === 'vm' && (configuredPlatform(site, vmid) ||
+      site.lastCheck?.vms?.some(v => v.vmid === vmid && v.platformUpdate))) {
+    return res.status(409).json({ error: 'This VM is managed through its platform update page.' })
+  }
   if (isBusy(site.id, target, vmid)) return res.status(409).json({ error: 'Another job is running on it' })
 
   let targetLabel = target === 'node' ? 'Proxmox Node' : `${target.toUpperCase()}-${vmid}`

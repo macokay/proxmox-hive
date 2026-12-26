@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, needsBreakingConfirmation, countUpdates } from '../src/utils/updateSelection.js'
+import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, needsBreakingConfirmation, countUpdates, vmUpdateCount } from '../src/utils/updateSelection.js'
 
 const packages = [{ name: 'curl' }, { name: 'kernel', keptBack: true }]
 const apps = [{ name: 'custom:app' }]
@@ -51,5 +51,13 @@ test('breaking changes need a confirmation that only an explicit true skips', ()
   assert.equal(needsBreakingConfirmation(['App'], true), false)
   // A click event passed as the argument must not count as a confirmation.
   assert.equal(needsBreakingConfirmation(['App'], { type: 'click' }), true)
+})
+
+test('the overview counts a pending platform update, and packages for a plain VM', () => {
+  assert.equal(vmUpdateCount({ packages: [{ name: 'a' }, { name: 'b' }], updates: 2 }), 2)
+  assert.equal(vmUpdateCount({ packages: [{ name: 'a' }] }), 1)
+  assert.equal(vmUpdateCount({ packages: [], updates: 1, platformUpdate: { status: 'pending' } }), 1)
+  assert.equal(vmUpdateCount({ packages: [], updates: 0, platformUpdate: { status: 'current' } }), 0)
+  assert.equal(vmUpdateCount({}), 0)
 })
 

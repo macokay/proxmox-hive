@@ -37,6 +37,7 @@
 - **App updates** — detects new versions of Plex, Jellyfin, Sonarr, Radarr, and more
 - **Custom LXC updaters** — opt-in adapters for locally maintained applications, with independent checks and updates. See the [custom updater guide](docs/custom-updaters.md).
 - **English and Danish** — choose the language in Settings. It covers the interface, dates and the notifications Hive sends. See [how languages work](docs/languages.md).
+- **Appliance VMs** — version notices for TrueNAS and Home Assistant OS VMs, with a link to their own update page. Hive never installs these updates. See [VM platforms](docs/vm-platforms.md).
 - **Scheduled checks** — automatic checks at 08:00 and 20:00 (configurable per site, with timezone support)
 - **Live terminal** — real-time log output during updates via WebSocket
 - **Update history** — the History button lists every update from the last 7, 14 or 30 days, grouped by day, with the target, the result and whether it ran by hand or from an auto-update group
@@ -277,7 +278,7 @@ Thanks to [@hectorzin](https://github.com/hectorzin) for contributing to Hive:
 - Community Scripts app detection and release notes (1.0.40.0)
 - One custom updater per app (1.0.42.0)
 - Update selection with full-upgrades off by default, and the warning for possible breaking changes (1.0.42.0)
-- The idea of checking appliance VMs such as TrueNAS and Home Assistant OS
+- Version notices for appliance VMs such as TrueNAS and Home Assistant OS (1.1.0.0)
 
 ---
 
