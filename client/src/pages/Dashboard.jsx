@@ -5,7 +5,7 @@ import LXCCard from '../components/LXCCard.jsx'
 import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
-import { standardLxcSelection, updateNames } from '../utils/updateSelection.js'
+import { standardLxcSelection, updateNames, needsBreakingConfirmation } from '../utils/updateSelection.js'
 
 function formatRelative(ts, now = Date.now()) {
   if (!ts) return null
@@ -388,7 +388,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
     .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length).map(p => p.displayName || p.name))
 
   async function updateSelected(force = false) {
-    if (batchBreaking.length > 0 && !force) {
+    if (needsBreakingConfirmation(batchBreaking, force)) {
       setBatchKeptBackWarning(true)
       return
     }
@@ -490,7 +490,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                         </button>
                         <button className="btn-primary text-xs py-1 px-3"
                           disabled={Object.keys(activeUpdates).length > 0}
-                          onClick={updateSelected}>
+                          onClick={() => updateSelected()}>
                           ↑ Update {selectedCards.size} selected
                         </button>
                       </>
@@ -531,7 +531,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                         </button>
                         <button className="btn-primary text-xs py-1 px-3"
                           disabled={Object.keys(activeUpdates).length > 0}
-                          onClick={updateSelected}>
+                          onClick={() => updateSelected()}>
                           ↑ Update {selectedCards.size} selected
                         </button>
                       </>

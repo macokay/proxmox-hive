@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel } from '../src/utils/updateSelection.js'
+import { updateNames, standardLxcSelection, sameSelection, updateButtonLabel, needsBreakingConfirmation } from '../src/utils/updateSelection.js'
 
 const packages = [{ name: 'curl' }, { name: 'kernel', keptBack: true }]
 const apps = [{ name: 'custom:app' }]
@@ -29,3 +29,13 @@ test('update labels distinguish all, partial and empty selections', () => {
   assert.equal(updateButtonLabel(2, 3), '↑ Update selected')
   assert.equal(updateButtonLabel(0, 3), '↑ Update selected')
 })
+
+test('breaking changes need a confirmation that only an explicit true skips', () => {
+  assert.equal(needsBreakingConfirmation([]), false)
+  assert.equal(needsBreakingConfirmation(['App']), true)
+  assert.equal(needsBreakingConfirmation(['App'], false), true)
+  assert.equal(needsBreakingConfirmation(['App'], true), false)
+  // A click event passed as the argument must not count as a confirmation.
+  assert.equal(needsBreakingConfirmation(['App'], { type: 'click' }), true)
+})
+
