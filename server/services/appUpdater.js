@@ -50,12 +50,12 @@ export async function updateApp(vmid, appUpdate, onLog, site) {
 }
 
 async function updateCustom(sshConfig, vmid, requested, onLog) {
-  const command = customApplyCommand(requested.id)
   const confirmed = confirmedCustomUpdate(await detectCustomUpdates(sshConfig, vmid), requested)
   if (!confirmed) {
     onLog('[custom-updater] Update could not be confirmed. Refresh the check.\n')
     return false
   }
+  const command = customApplyCommand(confirmed.id, Boolean(confirmed.legacy))
   const code = await execStreamInLXC(sshConfig, vmid, command, onLog, 120 * 60 * 1000)
   if (code !== 0) {
     onLog(`[custom-updater] Exit code ${code}. Check the container before retrying.\n`)
