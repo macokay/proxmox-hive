@@ -5,7 +5,7 @@ import LXCCard from '../components/LXCCard.jsx'
 import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
-import { standardLxcSelection, updateNames } from '../utils/updateSelection.js'
+import { standardLxcSelection, updateNames, countUpdates } from '../utils/updateSelection.js'
 
 function formatRelative(ts, now = Date.now()) {
   if (!ts) return null
@@ -342,18 +342,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const vmData = site.lastCheck?.vms || []
 
   // Only running targets can actually be selected and updated.
-  const nodePackages = nodeData?.packages || []
-  const runningLXC = lxcData.filter(l => l.running)
-  const runningVMs = vmData.filter(v => v.running && !v.noAgent)
-  const vmUpdates = runningVMs.reduce((a, v) => a + (v.packages?.length || 0), 0)
-  const standardUpdates = updateNames(nodePackages).length
-    + runningLXC.reduce((a, l) => a + updateNames(l.packages, l.appUpdates).length, 0)
-    + vmUpdates
-  const allUpdates = updateNames(nodePackages, [], true).length
-    + runningLXC.reduce((a, l) => a + updateNames(l.packages, l.appUpdates, true).length, 0)
-    + vmUpdates
-  const keptBackCount = nodePackages.filter(p => p.keptBack).length
-    + runningLXC.reduce((a, l) => a + (l.packages || []).filter(p => p.keptBack).length, 0)
+  const { standardUpdates, allUpdates, keptBackCount } = countUpdates(nodeData, lxcData, vmData)
   const totalUpdates = (nodeData?.updates || 0)
     + lxcData.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
     + vmData.reduce((a, v) => a + (v.packages?.length || 0), 0)
