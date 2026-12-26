@@ -625,6 +625,7 @@ function NameStep({ siteName, onChange, onSave, onBack, saving }) {
 export default function Setup({ onComplete, onCancel, isAdding }) {
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [detectVmPlatforms, setDetectVmPlatforms] = useState(false)
   const [siteName, setSiteName] = useState('')
   const [ssh, setSSH] = useState({ host: '', port: '22', username: 'pvehive', privateKey: '' })
   const [selectedLXC, setSelectedLXC] = useState([])
@@ -637,7 +638,7 @@ export default function Setup({ onComplete, onCancel, isAdding }) {
       const res = await fetch('/api/setup/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: siteName || 'My Lab', ssh, notifications, schedule, monitoredLXC: selectedLXC, autoUpdate: { groups: [] } })
+        body: JSON.stringify({ name: siteName || 'My Lab', ssh, notifications, schedule, monitoredLXC: selectedLXC, detectVmPlatforms, autoUpdate: { groups: [] } })
       }).then(r => r.json())
 
       if (res.ok && res.siteId) {
@@ -670,6 +671,12 @@ export default function Setup({ onComplete, onCancel, isAdding }) {
             data={{ notifications, schedule }}
             onChange={d => { if (d.notifications) setNotifications(d.notifications); if (d.schedule) setSchedule(d.schedule) }}
             onNext={() => setStep(3)} onBack={() => setStep(1)} />}
+          {step === 3 && <div className="mb-4">
+            <label className="flex items-start gap-2 text-sm text-muted">
+              <input type="checkbox" checked={detectVmPlatforms} onChange={e => setDetectVmPlatforms(e.target.checked)} />
+              <span>{t('Detect supported appliances in running VMs once during setup and monitor those found. You can change this in Settings.')}</span>
+            </label>
+          </div>}
           {step === 3 && <NameStep siteName={siteName} onChange={setSiteName} onSave={save} onBack={() => setStep(2)} saving={saving} />}
         </div>
       </div>

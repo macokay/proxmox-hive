@@ -2,6 +2,11 @@
 
 All notable changes to Proxmox Hive are documented here.
 
+## [1.1.0.0] - 2026-12-26
+
+### Added
+- Version notices for TrueNAS and Home Assistant OS VMs. Choose the platform per VM in Settings → Monitored VMs, or click **Detect all platforms** (also offered once during setup), and Hive shows the installed and the new version with a link to the platform's own update page. Hive never installs these updates. A VM with no platform chosen is checked with apt as before, and detection never runs during a normal check. Home Assistant covers Core and OS and is experimental. See [docs/vm-platforms.md](docs/vm-platforms.md). Thanks to @hectorzin (#79, #80, #87).
+
 ## [1.0.43.0] - 2026-12-26
 
 ### Added

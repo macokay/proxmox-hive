@@ -5,9 +5,18 @@ import ssh2 from 'ssh2'
 const { Server, utils } = ssh2
 const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 amd64`)].join('\n') + '\n'
 
+// ssh2 cannot read about 3 in 1,000 of the ed25519 keys it generates itself
+// ("Malformed OpenSSH private key"), which failed a test run now and then.
+export function hostKey(generate = () => utils.generateKeyPairSync('ed25519').private) {
+  for (;;) {
+    const key = generate()
+    if (!(utils.parseKey(key) instanceof Error)) return key
+  }
+}
+
 export async function fakeProxmox() {
   const commands = []
-  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null, custom: {}, helper: {} })
+  const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, vmPlatforms: {}, noSnapshot: [], onSnapshot: null, custom: {}, helper: {} })
   const state = fresh()
 
   async function reply(cmd) {
@@ -42,7 +51,15 @@ export async function fakeProxmox() {
     if (/qm config/.test(cmd)) return { out: 'ostype: l26\n' }
     if (/get-osinfo/.test(cmd)) return { out: '{"id":"debian"}' }
     if (/qm guest exec/.test(cmd)) {
-      return { out: JSON.stringify({ exitcode: fail.vmApt ? 100 : 0, exited: 1, 'out-data': packageList(state.vmPackages) }) }
+      const id = cmd.match(/qm guest exec (\d+)/)?.[1]
+      const platform = state.vmPlatforms[id]
+      const result = (exitcode, output = '') => ({ out: JSON.stringify({ exitcode, exited: 1, 'out-data': output }) })
+      if (cmd.includes('test -x /usr/bin/ha')) return result(platform?.type === 'homeassistant' ? 0 : 1)
+      if (cmd.includes('command -v midclt')) return result(platform ? 0 : 1)
+      if (cmd.includes('midclt call system.version')) return result(0, JSON.stringify(platform?.version || '25.10.3'))
+      if (cmd.includes('midclt call update.status')) return platform?.fail
+        ? result(1) : result(0, JSON.stringify({ code: 'NORMAL', status: { new_version: platform?.next ? { version: platform.next } : null } }))
+      return result(fail.vmApt ? 100 : 0, packageList(state.vmPackages))
     }
 
     const ct = Number(cmd.match(/pct exec (\d+)/)?.[1])
@@ -111,7 +128,7 @@ export async function fakeProxmox() {
     return {}
   }
 
-  const server = new Server({ hostKeys: [utils.generateKeyPairSync('ed25519').private] }, client => {
+  const server = new Server({ hostKeys: [hostKey()] }, client => {
     client.on('error', () => {})
     client.on('authentication', ctx => ctx.accept())
     client.on('ready', () => client.on('session', accept => accept().on('exec', async (acceptExec, reject, info) => {

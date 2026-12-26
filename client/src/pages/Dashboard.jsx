@@ -5,7 +5,7 @@ import LXCCard from '../components/LXCCard.jsx'
 import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
-import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates } from '../utils/updateSelection.js'
+import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates, vmUpdateCount } from '../utils/updateSelection.js'
 import { t, tx, tn, txn } from '../i18n/index.js'
 
 function formatRelative(ts, now = Date.now()) {
@@ -92,7 +92,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
     const s = new Set()
     if (updateNames(nodeData?.packages || [], [], initialFull).length) s.add('node')
     lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates, initialFull).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
-    vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent) s.add(`vm-${v.vmid}`) })
+    vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent && !v.platformUpdate) s.add(`vm-${v.vmid}`) })
     return s
   })
   const [includeFull, setIncludeFull] = useState(initialFull)
@@ -120,7 +120,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
         if (l.running && updateNames(l.packages, l.appUpdates, full).length) keys.add(`lxc-${l.vmid}`)
       })
       vmData.forEach(v => {
-        if (v.running && !v.noAgent && v.packages?.length) keys.add(`vm-${v.vmid}`)
+        if (v.running && !v.noAgent && !v.platformUpdate && v.packages?.length) keys.add(`vm-${v.vmid}`)
       })
     }
     setSelected(keys)
@@ -150,7 +150,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
     })
     vmData.forEach(v => {
       const key = `vm-${v.vmid}`
-      if (selected.has(key) && (v.packages?.length || 0) > 0 && v.running && !v.noAgent)
+      if (selected.has(key) && (v.packages?.length || 0) > 0 && v.running && !v.noAgent && !v.platformUpdate)
         targets.push({ type: 'vm', vmid: v.vmid, label: v.name })
     })
     onClose()
@@ -179,7 +179,7 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
       key: `lxc-${l.vmid}`, icon: 'lxc', name: l.name, count: updateNames(l.packages, l.appUpdates, includeFull).length,
       disabled: !l.running || (!includeFull && !updateNames(l.packages, l.appUpdates).length)
     })),
-    ...vmData.filter(v => (v.packages?.length || 0) > 0).map(v => ({
+    ...vmData.filter(v => (v.packages?.length || 0) > 0 && !v.platformUpdate).map(v => ({
       key: `vm-${v.vmid}`, icon: 'vm', name: `${v.name} (VM)`, count: v.packages?.length || 0,
       disabled: !v.running || v.noAgent
     })),
@@ -353,7 +353,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const { standardUpdates, allUpdates, keptBackCount } = countUpdates(nodeData, lxcData, vmData)
   const totalUpdates = (nodeData?.updates || 0)
     + lxcData.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-    + vmData.reduce((a, v) => a + (v.packages?.length || 0), 0)
+    + vmData.reduce((a, v) => a + vmUpdateCount(v), 0)
   // Something that could not be checked must not be summed up as up to date
   const listErrors = site.lastCheck?.listErrors || []
   const checkIncomplete = !!site.lastCheck?.error || listErrors.length > 0 || [...lxcData, ...vmData].some(g => g.error)
@@ -361,7 +361,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
 
   // All selectable (updatable) containers
   const updatableLXC = lxcData.filter(l => ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running)
-  const updatableVMs = vmData.filter(v => (v.packages?.length || 0) > 0 && v.running && !v.noAgent)
+  const updatableVMs = vmData.filter(v => (v.packages?.length || 0) > 0 && v.running && !v.noAgent && !v.platformUpdate)
   const allUpdatableKeys = [
     ...updatableLXC.filter(l => updateNames(l.packages, l.appUpdates).length > 0).map(l => `lxc-${l.vmid}`),
     ...updatableVMs.map(v => `vm-${v.vmid}`),
@@ -581,7 +581,7 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
     if (!lc) return sum
     return sum + (lc.node?.updates || 0)
       + (lc.lxc || []).reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-      + (lc.vms || []).reduce((a, v) => a + (v.packages?.length || 0), 0)
+      + (lc.vms || []).reduce((a, v) => a + vmUpdateCount(v), 0)
   }, 0)
 
   const sitesWithData = sites.filter(s => s.lastCheck)
@@ -607,7 +607,7 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
         const siteUpdates = lc
           ? (lc.node?.updates || 0)
             + (lc.lxc || []).reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-            + (lc.vms || []).reduce((a, v) => a + (v.packages?.length || 0), 0)
+            + (lc.vms || []).reduce((a, v) => a + vmUpdateCount(v), 0)
           : 0
 
         return (

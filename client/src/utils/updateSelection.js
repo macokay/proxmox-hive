@@ -30,7 +30,7 @@ export function countUpdates(node, lxcData = [], vmData = []) {
   const nodePackages = node?.packages || []
   const lxc = lxcData.filter(l => l.running)
   const vmUpdates = vmData
-    .filter(v => v.running && !v.noAgent)
+    .filter(v => v.running && !v.noAgent && !v.platformUpdate)
     .reduce((sum, v) => sum + (v.packages?.length || 0), 0)
   const total = full => updateNames(nodePackages, [], full).length
     + lxc.reduce((sum, l) => sum + updateNames(l.packages, l.appUpdates, full).length, 0)
@@ -48,4 +48,8 @@ export function countUpdates(node, lxcData = [], vmData = []) {
 export function needsBreakingConfirmation(breakingNames, force = false) {
   return breakingNames.length > 0 && force !== true
 }
+
+// What the overview counts for one VM. A VM that is managed through its own update
+// page reports its pending components in `updates`, and has no packages.
+export const vmUpdateCount = vm => vm.updates ?? vm.packages?.length ?? 0
 

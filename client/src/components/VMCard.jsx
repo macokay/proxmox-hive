@@ -4,7 +4,8 @@ import { t, tx, tn } from '../i18n/index.js'
 
 export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelected, onCardSelect }) {
   const totalUpdates = vm?.packages?.length || 0
-  const hasUpdates = totalUpdates > 0
+  const platform = vm?.platformUpdate
+  const hasUpdates = totalUpdates > 0 || platform?.status === 'pending'
 
   const [selectedPkgs, setSelectedPkgs] = useState(null)
   const [showAgentHelp, setShowAgentHelp] = useState(false)
@@ -35,6 +36,11 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
     if (!vm.running) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">{t('Offline')}</span>
     if (vm.noAgent) return <span className="text-xs px-2.5 py-1 rounded-full bg-warning/10 text-warning border border-warning/20">{t('No agent')}</span>
     if (vm.error) return <span className="text-xs px-2.5 py-1 rounded-full bg-danger/10 text-danger border border-danger/20">{t('Check failed')}</span>
+    if (platform) return (
+      <span className={`text-xs px-2.5 py-1 rounded-full border ${hasUpdates ? 'bg-warning/10 text-warning border-warning/20' : 'bg-success/10 text-success border-success/20'}`}>
+        {hasUpdates ? t('Update available') : t('Up to date')}
+      </span>
+    )
     if (hasUpdates) return (
       <div className="flex flex-col items-end gap-1">
         <span className="text-2xl font-semibold text-white tabular-nums">{totalUpdates}</span>
@@ -48,7 +54,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
     <div className={`card p-5 transition-all duration-300 fade-up fade-up-delay-${Math.min(delay, 3)} ${hasUpdates ? 'glow-accent' : ''} ${!vm.running ? 'opacity-60' : ''} ${isCardSelected ? 'ring-2 ring-accent/50' : ''}`}>
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
-          {hasUpdates && vm.running && !vm.noAgent && onCardSelect && (
+          {!platform && hasUpdates && vm.running && !vm.noAgent && onCardSelect && (
             <button onClick={e => { e.stopPropagation(); onCardSelect(vm.vmid) }}
               className={`w-5 h-5 rounded border shrink-0 flex items-center justify-center text-[10px] transition-all ${
                 isCardSelected ? 'bg-accent border-accent text-white' : 'border-base-500 hover:border-accent/60'
@@ -105,7 +111,27 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
         </div>
       )}
 
-      {hasUpdates && (
+      {platform?.status === 'pending' && (
+        <div className="mb-3 text-xs bg-base-900 border border-border rounded-md px-3 py-2 space-y-2">
+          <div className="text-muted">{t('{label} · managed by its own interface', { label: platform.label })}</div>
+          {platform.components ? (
+            <div className="space-y-2">
+              {platform.components.filter(c => c.status === 'pending').map(c => (
+                <div key={c.id} className="text-white/80">
+                  {c.label}: {c.currentVersion} → {c.newVersion}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-white/80">{platform.currentVersion} → {platform.newVersion}</div>
+          )}
+          {platform.updateUrl
+            ? <a className="text-accent hover:underline" href={platform.updateUrl} target="_blank" rel="noopener noreferrer">{t('Open update page ↗')}</a>
+            : <span className="text-muted">{t('Set the update page URL in Settings → Monitored VMs.')}</span>}
+        </div>
+      )}
+
+      {!platform && hasUpdates && (
         <div className="mb-4 space-y-1">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] text-muted uppercase tracking-wider">
@@ -141,7 +167,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
         </div>
       )}
 
-      {hasUpdates && vm.running && !vm.noAgent && (
+      {!platform && hasUpdates && vm.running && !vm.noAgent && (
         <button className="btn-primary w-full justify-center" onClick={handleUpdate}
           disabled={updating || selectionCount === 0}>
           {updating

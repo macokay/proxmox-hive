@@ -22,7 +22,32 @@ const guests = data => [
   ...(data.vmUpdates || []).map(g => ({ ...g, kind: 'VM' })),
 ]
 
-const updateTotal = data => data.nodeUpdates + guests(data).reduce((a, g) => a + (g.updates || 0), 0)
+const isPendingPlatform = vm => vm.platformUpdate?.status === 'pending'
+const pendingPlatformComponents = vm => isPendingPlatform(vm)
+  ? (vm.platformUpdate.components || []).filter(c => c.status === 'pending')
+  : []
+const guestUpdates = g => isPendingPlatform(g)
+  ? Math.max(g.updates || 0, pendingPlatformComponents(g).length || 1)
+  : (g.updates || 0)
+const updateTotal = data => data.nodeUpdates + guests(data).reduce((a, g) => a + guestUpdates(g), 0)
+
+function platformSummary(g) {
+  const platform = g.platformUpdate
+  const pending = pendingPlatformComponents(g)
+  const details = pending.length
+    ? pending.map(c => `${c.label}: ${c.currentVersion} → ${c.newVersion}`).join(', ')
+    : `${platform.currentVersion || ''} → ${platform.newVersion || ''}`
+  return [platform.label, details].filter(Boolean).join(': ')
+}
+
+const platformLine = (g, lang) => tr(lang, '{name} ({kind} {vmid}): {components}', {
+  name: g.name,
+  kind: g.kind,
+  vmid: g.vmid,
+  components: tr(lang, 'Pending components: {components}', { components: platformSummary(g) }),
+})
+
+const platformLines = (data, lang) => guests(data).filter(isPendingPlatform).map(g => platformLine(g, lang))
 
 // The first ten things a check could not do, each cut to a readable length
 function errorLines(errors = [], lang) {
@@ -44,7 +69,8 @@ function plainMessage(type, data, lang) {
     const lines = []
     if (data.nodeUpdates > 0) lines.push(tr(lang, 'Proxmox node: {n}', { n: data.nodeUpdates }))
     for (const g of guests(data)) {
-      if (g.updates > 0) lines.push(`${g.name} (${g.kind} ${g.vmid}): ${g.updates}`)
+      if (isPendingPlatform(g)) lines.push(platformLine(g, lang))
+      else if (g.updates > 0) lines.push(`${g.name} (${g.kind} ${g.vmid}): ${g.updates}`)
     }
     return { title: trn(lang, total, '{site}: {n} update available', '{site}: {n} updates available', { site }), message: [...lines, breakingNotice(data, lang)].filter(Boolean).join('\n') }
   }
@@ -77,7 +103,11 @@ function discordPayload(type, data, lang) {
     const fields = []
     if (data.nodeUpdates > 0) fields.push({ name: '🖥️ Proxmox Node', value: trn(lang, data.nodeUpdates, '{n} package', '{n} packages'), inline: true })
     guests(data).forEach(g => {
-      if (g.updates > 0) fields.push({ name: `📦 ${g.name} (${g.kind} ${g.vmid})`, value: trn(lang, g.updates, '{n} package', '{n} packages'), inline: true })
+      if (isPendingPlatform(g)) {
+        fields.push({ name: `🔄 ${g.name} (${g.kind} ${g.vmid})`, value: tr(lang, 'Pending components: {components}', { components: platformSummary(g) }), inline: false })
+      } else if (g.updates > 0) {
+        fields.push({ name: `📦 ${g.name} (${g.kind} ${g.vmid})`, value: trn(lang, g.updates, '{n} package', '{n} packages'), inline: true })
+      }
     })
     embeds.push({ title: trn(lang, total, '🔄 {n} update available', '🔄 {n} updates available'), description: [tr(lang, '**{site}** has updates ready.', { site: data.siteName || 'Proxmox' }), breakingNotice(data, lang)].filter(Boolean).join('\n'), color: 0x3b82f6, fields, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   } else if (type === 'update_complete') {
@@ -94,7 +124,7 @@ function slackPayload(type, data, lang) {
   let text = ''
   if (type === 'updates_found') {
     const total = updateTotal(data)
-    text = [trn(lang, total, '🔄 *{site}*: {n} update available', '🔄 *{site}*: {n} updates available', { site: data.siteName || 'Proxmox' }), breakingNotice(data, lang)].filter(Boolean).join('\n')
+    text = [trn(lang, total, '🔄 *{site}*: {n} update available', '🔄 *{site}*: {n} updates available', { site: data.siteName || 'Proxmox' }), ...platformLines(data, lang), breakingNotice(data, lang)].filter(Boolean).join('\n')
   } else if (type === 'update_complete') {
     text = `${data.success ? '✅' : '❌'} *${data.siteName || ''}* — ${data.target}: ${tr(lang, data.success ? 'updated successfully' : 'update failed')}`
   } else if (type === 'check_failed') {
@@ -109,7 +139,7 @@ function teamsPayload(type, data, lang) {
   let text = ''
   if (type === 'updates_found') {
     const total = updateTotal(data)
-    text = [trn(lang, total, '**{site}**: {n} update available', '**{site}**: {n} updates available', { site: data.siteName || 'Proxmox' }), breakingNotice(data, lang)].filter(Boolean).join('\n')
+    text = [trn(lang, total, '**{site}**: {n} update available', '**{site}**: {n} updates available', { site: data.siteName || 'Proxmox' }), ...platformLines(data, lang), breakingNotice(data, lang)].filter(Boolean).join('\n')
   } else if (type === 'update_complete') {
     text = `**${data.siteName || ''}** — ${data.target}: ${tr(lang, data.success ? 'updated successfully ✅' : 'update failed ❌')}`
   } else if (type === 'check_failed') {
