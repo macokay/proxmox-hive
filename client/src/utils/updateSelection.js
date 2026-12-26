@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js'
+
 // keptBack is set by Hive's APT dry run for packages needing a full-upgrade.
 export function updateNames(packages = [], apps = [], includeFull = false) {
   return [
@@ -19,7 +21,7 @@ export function sameSelection(a, b) {
 }
 
 export function updateButtonLabel(selectedCount, totalCount) {
-  return selectedCount === totalCount ? '↑ Update all' : '↑ Update selected'
+  return selectedCount === totalCount ? t('↑ Update all') : t('↑ Update selected')
 }
 
 // What the global buttons offer. Only running targets can be updated, and a VM

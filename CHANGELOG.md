@@ -2,6 +2,11 @@
 
 All notable changes to Proxmox Hive are documented here.
 
+## [Unreleased]
+
+### Added
+- A language setting in Settings, with English as the default and Danish as the first additional language. It covers all interface text, the language of the page, dates and times in the history, and the notifications Hive sends to Discord, Slack, Teams, Gotify, ntfy and the channel test. Texts without a translation show in English. Webhook data and error messages that come from Proxmox or from the host stay as they are. See [docs/languages.md](docs/languages.md) (#85).
+
 ## [1.0.42.0] - 2026-12-26
 
 ### Added

@@ -5,6 +5,7 @@ import Settings from './pages/Settings.jsx'
 import Login from './pages/Login.jsx'
 import { useWebSocket } from './hooks/useWebSocket.js'
 import WhatsNewDialog from './components/WhatsNewDialog.jsx'
+import { t, tx, useLanguage, setLanguage } from './i18n/index.js'
 
 function UpdateBanner({ info, onDismiss }) {
   const [applying, setApplying] = useState(false)
@@ -57,18 +58,13 @@ function UpdateBanner({ info, onDismiss }) {
       <div className="flex items-center justify-between gap-4">
         <span className="text-sm text-accent font-medium">
           {info.beta
-            ? <>
-                New dev build available{' '}
-                <a href={`https://github.com/macokay/proxmox-hive/commit/${info.latestSha}`} target="_blank" rel="noreferrer" className="underline underline-offset-2 font-mono text-xs">{info.latestSha}</a>
-                {' '}<span className="text-xs bg-accent/20 text-accent px-1.5 py-0.5 rounded ml-1">beta</span>
+            ? <>{tx('New dev build available {a} {span}', { a: <a href={`https://github.com/macokay/proxmox-hive/commit/${info.latestSha}`} target="_blank" rel="noreferrer" className="underline underline-offset-2 font-mono text-xs">{info.latestSha}</a>, span: <span className="text-xs bg-accent/20 text-accent px-1.5 py-0.5 rounded ml-1">{t('beta')}</span> })}
               </>
             : <>
-                <a href={`https://github.com/macokay/proxmox-hive/releases/tag/v${info.latest}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                  Proxmox Hive v{info.latest}
-                </a>{' '}is available
-              </>
+                {tx('{a} is available', { a: <a href={`https://github.com/macokay/proxmox-hive/releases/tag/v${info.latest}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">{t('Proxmox Hive v{latest}', { latest: info.latest })}
+                </a> })}</>
           }
-          <span className="text-muted font-normal ml-2">(current: v{info.current})</span>
+          <span className="text-muted font-normal ml-2">{t('(current: v{current})', { current: info.current })}</span>
         </span>
         <div className="flex items-center gap-2">
           {!applying && (
@@ -76,12 +72,12 @@ function UpdateBanner({ info, onDismiss }) {
               onClick={handleApply}
               className="btn-primary text-xs px-3 py-1"
             >
-              Update now
+              {t('Update now')}
             </button>
           )}
           {!applying && (
             <button onClick={onDismiss} className="text-muted hover:text-white text-xs transition-colors">
-              Dismiss
+              {t('Dismiss')}
             </button>
           )}
         </div>
@@ -92,13 +88,13 @@ function UpdateBanner({ info, onDismiss }) {
             ref={logRef}
             className="bg-base-900 rounded font-mono text-xs text-muted p-3 max-h-40 overflow-y-auto whitespace-pre-wrap"
           >
-            {logs.join('') || 'Starting update…'}
+            {logs.join('') || t('Starting update…')}
           </div>
           {done && success && (
-            <p className="text-xs text-muted mt-1">Restarting — page will reload shortly…</p>
+            <p className="text-xs text-muted mt-1">{t('Restarting — page will reload shortly…')}</p>
           )}
           {done && !success && (
-            <p className="text-xs text-red-400 mt-1">Update failed — see error above.</p>
+            <p className="text-xs text-red-400 mt-1">{t('Update failed — see error above.')}</p>
           )}
         </div>
       )}
@@ -112,10 +108,10 @@ function DockerSocketBanner() {
     <div className="border-b border-yellow-500/30 bg-yellow-500/5 px-5 py-2.5 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         <span className="text-sm text-yellow-400 font-medium">
-          Self-update unavailable — Docker socket not mounted
+          {t('Self-update unavailable — Docker socket not mounted')}
         </span>
         <button onClick={() => setOpen(o => !o)} className="text-muted hover:text-white text-xs transition-colors">
-          {open ? 'Hide' : 'How to fix'}
+          {open ? t('Hide') : t('How to fix')}
         </button>
       </div>
       {open && (
@@ -154,6 +150,9 @@ function Hive({ auth, onAuthChanged, onLogout }) {
 
   useEffect(() => {
     loadSites()
+
+    // The server keeps the language, so every browser shows the same one.
+    fetch('/api/app-settings').then(r => r.json()).then(s => { if (s.language) setLanguage(s.language) }).catch(() => {})
 
     fetch('/api/diagnostics').then(r => r.json()).then(d => {
       if (!d.dockerSocket) setDockerSocketMissing(true)
@@ -233,6 +232,7 @@ function Hive({ auth, onAuthChanged, onLogout }) {
 // Decides what to show before the dashboard: the login when one is set and the
 // browser has no session, otherwise the dashboard itself.
 export default function App() {
+  useLanguage() // render again when the language changes
   const [auth, setAuth] = useState(null) // null while loading, then { enabled, authenticated, username, forcedOff }
 
   const loadAuth = useCallback(() => {

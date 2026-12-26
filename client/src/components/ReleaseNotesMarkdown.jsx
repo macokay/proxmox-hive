@@ -1,4 +1,5 @@
 import React from 'react'
+import { t } from '../i18n/index.js'
 
 export function safeNotesLink(value, base) {
   try {
@@ -72,5 +73,5 @@ export default function ReleaseNotesMarkdown({ body, base }) {
     }
     blocks.push(<p key={start}>{inline(paragraph.join(' '), base)}</p>)
   }
-  return <div className="rn-markdown">{blocks.length ? blocks : <p>No release notes provided.</p>}</div>
+  return <div className="rn-markdown">{blocks.length ? blocks : <p>{t('No release notes provided.')}</p>}</div>
 }

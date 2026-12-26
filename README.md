@@ -36,6 +36,7 @@
 - **VM updates** — detects packages via QEMU guest agent
 - **App updates** — detects new versions of Plex, Jellyfin, Sonarr, Radarr, and more
 - **Custom LXC updaters** — opt-in adapters for locally maintained applications, with independent checks and updates. See the [custom updater guide](docs/custom-updaters.md).
+- **English and Danish** — choose the language in Settings. It covers the interface, dates and the notifications Hive sends. See [how languages work](docs/languages.md).
 - **Scheduled checks** — automatic checks at 08:00 and 20:00 (configurable per site, with timezone support)
 - **Live terminal** — real-time log output during updates via WebSocket
 - **Update history** — the History button lists every update from the last 7, 14 or 30 days, grouped by day, with the target, the result and whether it ran by hand or from an auto-update group
