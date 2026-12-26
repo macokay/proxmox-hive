@@ -5,7 +5,7 @@ import LXCCard from '../components/LXCCard.jsx'
 import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
-import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates } from '../utils/updateSelection.js'
+import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates, vmUpdateCount } from '../utils/updateSelection.js'
 import { t, tx, tn, txn } from '../i18n/index.js'
 
 function formatRelative(ts, now = Date.now()) {
@@ -353,7 +353,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const { standardUpdates, allUpdates, keptBackCount } = countUpdates(nodeData, lxcData, vmData)
   const totalUpdates = (nodeData?.updates || 0)
     + lxcData.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-    + vmData.reduce((a, v) => a + (v.platformUpdate ? 0 : (v.updates ?? v.packages?.length ?? 0)), 0)
+    + vmData.reduce((a, v) => a + vmUpdateCount(v), 0)
   // Something that could not be checked must not be summed up as up to date
   const listErrors = site.lastCheck?.listErrors || []
   const checkIncomplete = !!site.lastCheck?.error || listErrors.length > 0 || [...lxcData, ...vmData].some(g => g.error)
@@ -581,7 +581,7 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
     if (!lc) return sum
     return sum + (lc.node?.updates || 0)
       + (lc.lxc || []).reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-      + (lc.vms || []).reduce((a, v) => a + (v.platformUpdate ? 0 : (v.updates ?? v.packages?.length ?? 0)), 0)
+      + (lc.vms || []).reduce((a, v) => a + vmUpdateCount(v), 0)
   }, 0)
 
   const sitesWithData = sites.filter(s => s.lastCheck)
@@ -607,7 +607,7 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
         const siteUpdates = lc
           ? (lc.node?.updates || 0)
             + (lc.lxc || []).reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
-            + (lc.vms || []).reduce((a, v) => a + (v.platformUpdate ? 0 : (v.updates ?? v.packages?.length ?? 0)), 0)
+            + (lc.vms || []).reduce((a, v) => a + vmUpdateCount(v), 0)
           : 0
 
         return (

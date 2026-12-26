@@ -49,3 +49,7 @@ export function needsBreakingConfirmation(breakingNames, force = false) {
   return breakingNames.length > 0 && force !== true
 }
 
+// What the overview counts for one VM. A VM that is managed through its own update
+// page reports its pending components in `updates`, and has no packages.
+export const vmUpdateCount = vm => vm.updates ?? vm.packages?.length ?? 0
+
