@@ -5,6 +5,15 @@ import ssh2 from 'ssh2'
 const { Server, utils } = ssh2
 const packageList = names => ['Listing...', ...names.map(n => `${n}/stable 2.0 amd64`)].join('\n') + '\n'
 
+// ssh2 cannot read about 3 in 1,000 of the ed25519 keys it generates itself
+// ("Malformed OpenSSH private key"), which failed a test run now and then.
+export function hostKey(generate = () => utils.generateKeyPairSync('ed25519').private) {
+  for (;;) {
+    const key = generate()
+    if (!(utils.parseKey(key) instanceof Error)) return key
+  }
+}
+
 export async function fakeProxmox() {
   const commands = []
   const fresh = () => ({ cts: [101, 102], vms: [], nodePackages: [], vmPackages: [], ctPackages: [], fail: {}, upgrade: { out: '', code: 0 }, onNodeList: null, guestStatus: 'running', hostnames: {}, noSnapshot: [], onSnapshot: null, custom: {}, helper: {} })
@@ -111,7 +120,7 @@ export async function fakeProxmox() {
     return {}
   }
 
-  const server = new Server({ hostKeys: [utils.generateKeyPairSync('ed25519').private] }, client => {
+  const server = new Server({ hostKeys: [hostKey()] }, client => {
     client.on('error', () => {})
     client.on('authentication', ctx => ctx.accept())
     client.on('ready', () => client.on('session', accept => accept().on('exec', async (acceptExec, reject, info) => {
