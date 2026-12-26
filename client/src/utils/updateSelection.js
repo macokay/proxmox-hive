@@ -21,3 +21,10 @@ export function sameSelection(a, b) {
 export function updateButtonLabel(selectedCount, totalCount) {
   return selectedCount === totalCount ? '↑ Update all' : '↑ Update selected'
 }
+
+// Only an explicit `true` skips the confirmation. A click handler passed straight
+// to onClick receives the event object, which is truthy.
+export function needsBreakingConfirmation(breakingNames, force = false) {
+  return breakingNames.length > 0 && force !== true
+}
+

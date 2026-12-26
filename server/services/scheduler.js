@@ -2,6 +2,7 @@ import cron from 'node-cron'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
 import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
+import { annotateBreakingChanges } from './breakingChanges.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
 import { broadcast, getActiveJobs } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, getDockerHostname } from './selfUpdate.js'
@@ -638,6 +639,11 @@ export async function runCheck(siteId) {
     console.error(`[${site.name}] Check failed:`, e.message)
   }
 
+  if (getAppSettings().checkBreakingChanges === true) {
+    const apps = results.lxc.flatMap(l => l.appUpdates || [])
+    await annotateBreakingChanges(apps)
+  }
+
   // Read the site again: settings saved while the check ran must not be undone,
   // and a site deleted meanwhile must stay deleted.
   const current = getSite(siteId)
@@ -660,6 +666,12 @@ export async function runCheck(siteId) {
   if (totalUpdates > 0) {
     await notify(site, 'updates_found', {
       nodeUpdates: results.node.updates,
+      ...(() => {
+        const breakingChanges = results.lxc.flatMap(l => (l.appUpdates || [])
+          .filter(a => a.breakingChanges?.length)
+          .map(a => ({ name: a.displayName || a.name, vmid: l.vmid, releases: a.breakingChanges.map(r => r.tag) })))
+        return breakingChanges.length ? { breakingChanges } : {}
+      })(),
       lxcUpdates: results.lxc.map(l => ({ ...l, updates: (l.packages?.length || 0) + (l.appUpdates?.length || 0) })),
       vmUpdates: results.vms.map(v => ({ ...v, updates: v.packages?.length || 0 }))
     })

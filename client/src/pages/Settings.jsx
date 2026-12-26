@@ -955,6 +955,15 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
           <ForceUpdateButton beta={appSettings.betaUpdates || false} />
         </Section>
 
+        <Section title="Release notes" description="Review application changelogs before updating.">
+          <Toggle
+            value={appSettings.checkBreakingChanges === true}
+            onChange={v => patchAppSettings({ checkBreakingChanges: v })}
+            label="Warn about breaking changes"
+            description="Check GitHub release notes for possible breaking changes. Shows a marker on the update card and in the release notes, and asks for a confirmation before updating. Warnings are advisory. Off by default because GitHub limits requests without a token."
+          />
+        </Section>
+
         <Section title="Authentication" description="Ask for a username and password before the dashboard, the API and the live terminal can be used.">
           <AuthSettings onChanged={onAuthChanged} />
         </Section>
