@@ -6,15 +6,16 @@ import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
 import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates } from '../utils/updateSelection.js'
+import { t, tx, tn, txn } from '../i18n/index.js'
 
 function formatRelative(ts, now = Date.now()) {
   if (!ts) return null
   const diff = now - new Date(ts).getTime()
   const mins = Math.floor(diff / 60000)
   const hours = Math.floor(mins / 60)
-  if (hours > 0) return `${hours}h ago`
-  if (mins > 0) return `${mins}m ago`
-  return 'Just now'
+  if (hours > 0) return t('{hours}h ago', { hours })
+  if (mins > 0) return t('{mins}m ago', { mins })
+  return t('Just now')
 }
 
 // ─── Site Dropdown ─────────────────────────────────────────────────────────────
@@ -23,7 +24,7 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const activeSite = activeSiteId === 'all'
-    ? { id: 'all', name: 'All Sites' }
+    ? { id: 'all', name: t('All Sites') }
     : sites.find(s => s.id === activeSiteId) || sites[0]
 
   useEffect(() => {
@@ -37,7 +38,7 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
       <button onClick={() => setOpen(o => !o)}
         className="flex items-center gap-2 text-white text-sm font-medium hover:text-white/80 transition-colors">
         <span className="w-2 h-2 rounded-full bg-success block shrink-0" />
-        {activeSite?.name || 'Select site'}
+        {activeSite?.name || t('Select site')}
         <span className="text-muted text-xs">▾</span>
       </button>
       {open && (
@@ -55,7 +56,7 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
                 activeSiteId === 'all' ? 'text-accent bg-accent/10' : 'text-white hover:bg-[#1a1a22]'
               }`}>
               <span className="text-base leading-none">⬡</span>
-              All Sites
+              {t('All Sites')}
             </button>
           )}
           {sites.map(site => (
@@ -70,7 +71,7 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
           <div style={{ borderTop: '1px solid #1e1e28', marginTop: '4px', paddingTop: '4px' }}>
             <button onClick={() => { onAddSite(); setOpen(false) }}
               className="w-full text-left px-4 py-2.5 text-sm text-muted hover:text-white hover:bg-[#1a1a22] transition-colors flex items-center gap-2">
-              + New site
+              {t('+ New site')}
             </button>
           </div>
         </div>
@@ -83,7 +84,7 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
 
 // Apps whose version Hive could not read. They are not updates, but "up to date" would claim too much.
 const unknownAppCount = lc => (lc?.lxc || []).reduce((a, l) => a + (l.appStatuses || []).filter(s => s.status === 'unknown').length, 0)
-const notCheckedText = n => `${n} app${n !== 1 ? 's' : ''} could not be checked`
+const notCheckedText = n => tn(n, '{n} app could not be checked', '{n} apps could not be checked')
 
 function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standard', onClose, onUpdate }) {
   const initialFull = initialMode === 'all'
@@ -190,16 +191,16 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="slide-up w-full max-w-md card border-border">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h3 className="text-white font-semibold text-sm">Select updates to apply</h3>
+          <h3 className="text-white font-semibold text-sm">{t('Select updates to apply')}</h3>
           <button onClick={onClose} className="text-muted hover:text-white text-sm transition-colors">✕</button>
         </div>
         <div className="px-5 pt-4 flex flex-wrap gap-3 text-xs text-accent">
-          <button title="Select all updates, including full-upgrades" aria-pressed={mode === 'all'} onClick={() => selectMode('all')}
-            className={mode === 'all' ? 'text-white underline' : ''}>All</button>
-          <button title="Select standard updates only" aria-pressed={mode === 'standard'} onClick={() => selectMode('standard')}
-            className={mode === 'standard' ? 'text-white underline' : ''}>Standard</button>
-          <button title="Clear the selection" aria-pressed={mode === 'none'} onClick={() => selectMode('none')}
-            className={mode === 'none' ? 'text-white underline' : ''}>None</button>
+          <button title={t('Select all updates, including full-upgrades')} aria-pressed={mode === 'all'} onClick={() => selectMode('all')}
+            className={mode === 'all' ? 'text-white underline' : ''}>{t('All')}</button>
+          <button title={t('Select standard updates only')} aria-pressed={mode === 'standard'} onClick={() => selectMode('standard')}
+            className={mode === 'standard' ? 'text-white underline' : ''}>{t('Standard')}</button>
+          <button title={t('Clear the selection')} aria-pressed={mode === 'none'} onClick={() => selectMode('none')}
+            className={mode === 'none' ? 'text-white underline' : ''}>{t('None')}</button>
         </div>
         <div className="p-4 space-y-2 max-h-80 overflow-y-auto">
           {allItems.map(item => (
@@ -213,37 +214,34 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
               }`}>{selected.has(item.key) && '✓'}</div>
               <img src={`/${item.icon}.svg`} className="w-5 h-5 rounded shrink-0" alt="" />
               <span className="text-white text-sm flex-1">{item.name}</span>
-              <span className="text-muted text-xs">{item.count} pkg</span>
+              <span className="text-muted text-xs">{t('{count} pkg', { count: item.count })}</span>
             </button>
           ))}
         </div>
         {keptBackWarning && (
           <div className="mx-5 mb-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2.5">
             {selectedKeptBackCount > 0 && <p className="text-xs text-warning/90 mb-2">
-              {selectedKeptBackCount} package{selectedKeptBackCount !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones.
-            </p>}
-            {selectedBreaking.length > 0 && <p className="text-xs text-warning/90 mb-2">
-              Possible breaking changes: {selectedBreaking.join(', ')}.
-            </p>}
-            <p className="text-xs text-warning/90 mb-2">Continue with these updates?</p>
+              {txn(selectedKeptBackCount, '{selectedKeptBackCount} package requires {span} — may install new packages or remove existing ones.', '{selectedKeptBackCount} packages require {span} — may install new packages or remove existing ones.', { selectedKeptBackCount: selectedKeptBackCount, span: <span className="font-mono">full-upgrade</span> })}</p>}
+            {selectedBreaking.length > 0 && <p className="text-xs text-warning/90 mb-2">{t('Possible breaking changes: {names}.', { names: selectedBreaking.join(', ') })}</p>}
+            <p className="text-xs text-warning/90 mb-2">{t('Continue with these updates?')}</p>
             <div className="flex gap-2">
               <button className="text-[10px] px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
                 onClick={() => start(true)}>
-                Confirm update
+                {t('Confirm update')}
               </button>
               <button className="text-[10px] px-2.5 py-1 rounded border border-border text-muted hover:text-white transition-colors"
                 onClick={() => setKeptBackWarning(false)}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           </div>
         )}
         <div className="px-5 py-4 border-t border-border flex items-center justify-between">
-          <span className="text-xs text-muted">{selected.size} target{selected.size !== 1 ? 's' : ''}, {totalSelected} update{totalSelected !== 1 ? 's' : ''}</span>
+          <span className="text-xs text-muted">{t('{targets}, {updates}', { targets: tn(selected.size, '{n} target', '{n} targets'), updates: tn(totalSelected, '{n} update', '{n} updates') })}</span>
           <div className="flex gap-2">
-            <button className="btn-ghost text-xs" onClick={onClose}>Cancel</button>
+            <button className="btn-ghost text-xs" onClick={onClose}>{t('Cancel')}</button>
             <button className="btn-primary text-xs" onClick={() => start(false)} disabled={selected.size === 0 || running || keptBackWarning}>
-              {running ? 'Starting...' : '↑ Apply updates'}
+              {running ? t('Starting...') : t('↑ Apply updates')}
             </button>
           </div>
         </div>
@@ -266,11 +264,11 @@ function MultiTerminal({ terminals, onCloseAll, onClose }) {
       <div className="flex items-center justify-between shrink-0">
         <span className="text-white font-semibold text-sm">
           {allDone
-            ? `${keys.length} update${keys.length !== 1 ? 's' : ''} finished`
-            : `${runningCount} of ${keys.length} update${keys.length !== 1 ? 's' : ''} running`}
+            ? tn(keys.length, '{n} update finished', '{n} updates finished')
+            : tn(keys.length, '{running} of {n} update running', '{running} of {n} updates running', { running: runningCount })}
         </span>
         {allDone && (
-          <button onClick={onCloseAll} className="btn-ghost text-xs">Close all</button>
+          <button onClick={onCloseAll} className="btn-ghost text-xs">{t('Close all')}</button>
         )}
       </div>
       <div className={`grid gap-4 flex-1 ${keys.length > 1 ? 'sm:grid-cols-2' : ''}`}>
@@ -311,18 +309,18 @@ function TerminalPanel({ term, onClose }) {
           <div className="w-3 h-3 rounded-full bg-success/70" />
         </div>
         <div className="flex-1 text-center">
-          <span className="font-mono text-xs text-muted">{term.target || 'Terminal'}</span>
+          <span className="font-mono text-xs text-muted">{term.target || t('Terminal')}</span>
         </div>
         <div className="flex items-center gap-2">
           {!term.done && <span className="pulse-dot w-2 h-2 rounded-full bg-accent block" />}
-          {term.done && term.interrupted && <span className="text-xs font-medium text-warning">Interrupted</span>}
-          {term.done && !term.success && !term.interrupted && <span className="text-xs font-medium text-danger">Error</span>}
-          {term.done && term.success && <img src="/check.svg" className="w-5 h-5" alt="Done" />}
+          {term.done && term.interrupted && <span className="text-xs font-medium text-warning">{t('Interrupted')}</span>}
+          {term.done && !term.success && !term.interrupted && <span className="text-xs font-medium text-danger">{t('Error')}</span>}
+          {term.done && term.success && <img src="/check.svg" className="w-5 h-5" alt={t('Done')} />}
           {term.done && <button onClick={onClose} className="text-muted hover:text-white transition-colors text-sm px-2">✕</button>}
         </div>
       </div>
       <div ref={containerRef} onScroll={handleScroll} className="terminal flex-1 overflow-y-auto p-4 text-xs">
-        {term.logs.length === 0 && <span className="text-muted">Starting...</span>}
+        {term.logs.length === 0 && <span className="text-muted">{t('Starting...')}</span>}
         {term.logs.map((entry, i) => (
           <span key={i} className={entry.type === 'stderr' ? 'stderr' : ''}>{entry.text}</span>
         ))}
@@ -429,27 +427,24 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
           <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : checkIncomplete ? '/cross.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
-              {totalUpdates > 0 ? `${totalUpdates} update${totalUpdates !== 1 ? 's' : ''} available` : checkIncomplete ? 'Check incomplete' : unknownApps > 0 ? 'No updates found' : 'Everything is up to date'}
+              {totalUpdates > 0 ? tn(totalUpdates, '{n} update available', '{n} updates available') : checkIncomplete ? t('Check incomplete') : unknownApps > 0 ? t('No updates found') : t('Everything is up to date')}
             </div>
             {listErrors.map(e => <div key={e} className="text-xs text-danger/80 mt-0.5">{e}</div>)}
             {unknownApps > 0 && <div className="text-xs text-warning mt-0.5">{notCheckedText(unknownApps)}</div>}
-            <div className="text-xs text-muted mt-0.5">Next check: {site.schedule?.times?.join(' and ')}</div>
+            <div className="text-xs text-muted mt-0.5">{t('Next check: {times}', { times: site.schedule?.times?.join(` ${t('and')} `) })}</div>
           </div>
           {allUpdates > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-2">
               {keptBackCount > 0 && (
                 <button className="btn-primary text-xs whitespace-nowrap" disabled={Object.keys(activeUpdates).length > 0 || standardUpdates === 0}
-                  title="Exclude packages requiring full-upgrade"
-                  onClick={() => setUpdateModalMode('standard')}>
-                  ↑ Update standard ({standardUpdates})
-                </button>
+                  title={t('Exclude packages requiring full-upgrade')}
+                  onClick={() => setUpdateModalMode('standard')}>{t('↑ Update standard ({standardUpdates})', { standardUpdates: standardUpdates })}</button>
               )}
               <button className={`text-xs whitespace-nowrap ${keptBackCount > 0 ? 'px-3 py-2 rounded-md border border-warning/40 bg-warning/10 text-warning hover:bg-warning/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed' : 'btn-primary'}`}
                 disabled={Object.keys(activeUpdates).length > 0}
-                title={keptBackCount > 0 ? 'Includes packages requiring full-upgrade' : undefined}
+                title={keptBackCount > 0 ? t('Includes packages requiring full-upgrade') : undefined}
                 onClick={() => setUpdateModalMode('all')}>
-                {keptBackCount > 0 ? '⚠' : '↑'} Update all ({allUpdates})
-              </button>
+                {t('{icon} Update all ({count})', { icon: keptBackCount > 0 ? '⚠' : '↑', count: allUpdates })}</button>
             </div>
           )}
         </div>
@@ -464,16 +459,16 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
       {!checking && !site.lastCheck && (
         <div className="text-center py-20 fade-up">
           <div className="text-5xl mb-4">⬡</div>
-          <div className="text-white font-semibold mb-2">Ready for first check</div>
-          <p className="text-muted text-sm mb-6">Click "Check now" to scan for updates</p>
-          <button className="btn-primary" onClick={() => onCheck(site.id)}><img src="/sync.svg" className="w-4 h-4 inline mr-1.5 align-middle" alt="" />Run check</button>
+          <div className="text-white font-semibold mb-2">{t('Ready for first check')}</div>
+          <p className="text-muted text-sm mb-6">{t('Click "Check now" to scan for updates')}</p>
+          <button className="btn-primary" onClick={() => onCheck(site.id)}><img src="/sync.svg" className="w-4 h-4 inline mr-1.5 align-middle" alt="" />{t('Run check')}</button>
         </div>
       )}
 
       {site.lastCheck && (
         <div className="space-y-8">
           <section>
-            <h2 className="text-xs font-semibold text-muted uppercase tracking-widest mb-3">Node</h2>
+            <h2 className="text-xs font-semibold text-muted uppercase tracking-widest mb-3">{t('Node')}</h2>
             <NodeCard node={nodeData}
               onUpdate={(pkgs) => onUpdate(site.id, 'node', null, pkgs)}
               updating={!!activeUpdates['node']} />
@@ -482,33 +477,31 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
           {lxcData.length > 0 && (
             <section>
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-semibold text-muted uppercase tracking-widest">LXC Containers</h2>
+                <h2 className="text-xs font-semibold text-muted uppercase tracking-widest">{t('LXC Containers')}</h2>
                 {updatableLXC.length > 1 && (
                   <div className="flex items-center gap-3">
                     {selectedCards.size > 0 && (
                       <>
                         {batchKeptBackWarning ? (
                           <>
-                            <span className="text-xs text-warning/90">Possible breaking changes: {batchBreaking.join(', ')}</span>
+                            <span className="text-xs text-warning/90">{t('Possible breaking changes: {names}', { names: batchBreaking.join(', ') })}</span>
                             <button className="text-xs px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
                               onClick={() => updateSelected(true)}>
-                              Confirm
+                              {t('Confirm')}
                             </button>
                             <button className="text-xs text-muted hover:text-white transition-colors"
                               onClick={() => setBatchKeptBackWarning(false)}>
-                              Cancel
+                              {t('Cancel')}
                             </button>
                           </>
                         ) : (
                           <>
                         <button className="text-xs text-muted hover:text-white transition-colors" onClick={clearSelection}>
-                          Clear
+                          {t('Clear')}
                         </button>
                         <button className="btn-primary text-xs py-1 px-3"
                           disabled={Object.keys(activeUpdates).length > 0}
-                          onClick={() => updateSelected()}>
-                          ↑ Update {selectedCards.size} selected
-                        </button>
+                          onClick={() => updateSelected()}>{t('↑ Update {size} selected', { size: selectedCards.size })}</button>
                       </>
                       )}
                       </>
@@ -516,7 +509,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                     {selectedCards.size === 0 && (
                       <button className="text-xs text-accent/70 hover:text-accent transition-colors"
                         onClick={selectAllCards}>
-                        Select all
+                        {t('Select all')}
                       </button>
                     )}
                   </div>
@@ -537,25 +530,23 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
           {vmData.length > 0 && (
             <section>
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-semibold text-muted uppercase tracking-widest">Virtual machines</h2>
+                <h2 className="text-xs font-semibold text-muted uppercase tracking-widest">{t('Virtual machines')}</h2>
                 {updatableVMs.length > 1 && (
                   <div className="flex items-center gap-3">
                     {selectedCards.size > 0 && (
                       <>
                         <button className="text-xs text-muted hover:text-white transition-colors" onClick={clearSelection}>
-                          Clear
+                          {t('Clear')}
                         </button>
                         <button className="btn-primary text-xs py-1 px-3"
                           disabled={Object.keys(activeUpdates).length > 0}
-                          onClick={() => updateSelected()}>
-                          ↑ Update {selectedCards.size} selected
-                        </button>
+                          onClick={() => updateSelected()}>{t('↑ Update {size} selected', { size: selectedCards.size })}</button>
                       </>
                     )}
                     {selectedCards.size === 0 && (
                       <button className="text-xs text-accent/70 hover:text-accent transition-colors"
                         onClick={selectAllCards}>
-                        Select all
+                        {t('Select all')}
                       </button>
                     )}
                   </div>
@@ -603,10 +594,10 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
           <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
-              {totalUpdates > 0 ? `${totalUpdates} total update${totalUpdates !== 1 ? 's' : ''} across ${sitesWithData.length} site${sitesWithData.length !== 1 ? 's' : ''}` : unknownApps > 0 ? 'No updates found' : 'All sites up to date'}
+              {totalUpdates > 0 ? t('{updates} across {sites}', { updates: tn(totalUpdates, '{n} total update', '{n} total updates'), sites: tn(sitesWithData.length, '{n} site', '{n} sites') }) : unknownApps > 0 ? t('No updates found') : t('All sites up to date')}
             </div>
             {unknownApps > 0 && <div className="text-xs text-warning mt-0.5">{notCheckedText(unknownApps)}</div>}
-            <div className="text-xs text-muted mt-0.5">{sitesWithData.length} of {sites.length} site{sites.length !== 1 ? 's' : ''} checked</div>
+            <div className="text-xs text-muted mt-0.5">{tn(sites.length, '{length} of {length2} site checked', '{length} of {length2} sites checked', { length: sitesWithData.length, length2: sites.length })}</div>
           </div>
         </div>
       )}
@@ -627,24 +618,23 @@ function GlobalView({ sites, activeUpdates, onUpdate, onCheck }) {
                 <h2 className="text-sm font-semibold text-white">{site.name}</h2>
                 {siteUpdates > 0 && (
                   <span className="text-xs px-2 py-0.5 rounded-full bg-accent/20 text-accent border border-accent/30">
-                    {siteUpdates} update{siteUpdates !== 1 ? 's' : ''}
+                    {tn(siteUpdates, '{siteUpdates} update', '{siteUpdates} updates', { siteUpdates: siteUpdates })}
                   </span>
                 )}
               </div>
               <button className="text-xs text-muted hover:text-white transition-colors"
-                onClick={() => onCheck(site.id)}><img src="/sync.svg" className="w-3.5 h-3.5 inline mr-1 align-middle" alt="" />Check</button>
+                onClick={() => onCheck(site.id)}><img src="/sync.svg" className="w-3.5 h-3.5 inline mr-1 align-middle" alt="" />{t('Check')}</button>
             </div>
 
             {!lc && (
-              <div className="card p-4 text-center text-muted text-sm">
-                No data yet — <button className="text-accent underline" onClick={() => onCheck(site.id)}>run check</button>
+              <div className="card p-4 text-center text-muted text-sm">{tx('No data yet — {button}', { button: <button className="text-accent underline" onClick={() => onCheck(site.id)}>{t('run check')}</button> })}
               </div>
             )}
 
             {lc && (
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-xs font-medium text-muted uppercase tracking-widest mb-2">Node</h3>
+                  <h3 className="text-xs font-medium text-muted uppercase tracking-widest mb-2">{t('Node')}</h3>
                   <NodeCard node={lc.node}
                     onUpdate={(pkgs) => onUpdate(site.id, 'node', null, pkgs)}
                     updating={!!activeUpdates[`${site.id}:node`]} />
@@ -754,7 +744,7 @@ export default function Dashboard({ sites, activeSiteId, onSiteChange, onSetting
     }
     if (msg.type === 'auto_update_start') {
       const scopedKey = `${sId}:auto-${msg.groupName}`
-      setTerminals(prev => ({ ...prev, [scopedKey]: { logs: [{ text: `Auto-update group "${msg.groupName}" started\n`, type: 'stdout' }], target: msg.groupName, done: false, success: false } }))
+      setTerminals(prev => ({ ...prev, [scopedKey]: { logs: [{ text: t('Auto-update group "{group}" started', { group: msg.groupName }) + '\n', type: 'stdout' }], target: msg.groupName, done: false, success: false } }))
     }
     if (msg.type === 'auto_update_done') {
       const scopedKey = `${sId}:auto-${msg.groupName}`
@@ -775,7 +765,7 @@ export default function Dashboard({ sites, activeSiteId, onSiteChange, onSetting
             done: true,
             success: false,
             interrupted: true,
-            logs: [...term.logs, { text: '\n--- Lost contact with Proxmox Hive while this was running. It may well have finished on the target; run a check to see. ---\n', type: 'stderr' }]
+            logs: [...term.logs, { text: t('\n--- Lost contact with Proxmox Hive while this was running. It may well have finished on the target; run a check to see. ---\n'), type: 'stderr' }]
           }
           changed = true
         }
@@ -848,7 +838,7 @@ function closeTerminal(key) {
 
       <header className="border-b border-border bg-base-900/80 backdrop-blur-md sticky top-0" style={{ zIndex: 10 }}>
         <div className="max-w-5xl mx-auto px-5 h-14 flex items-center gap-4" style={{ overflow: 'visible' }}>
-          <button onClick={() => setShowAbout(true)} className="shrink-0 opacity-90 hover:opacity-100 transition-opacity" title="About Proxmox Hive">
+          <button onClick={() => setShowAbout(true)} className="shrink-0 opacity-90 hover:opacity-100 transition-opacity" title={t('About Proxmox Hive')}>
             <img src="/hive.svg" className="w-7 h-7" alt="Proxmox Hive" />
           </button>
           <SiteDropdown sites={sites} activeSiteId={activeSiteId} onSiteChange={onSiteChange} onAddSite={onAddSite} />
@@ -862,12 +852,12 @@ function closeTerminal(key) {
           {!isGlobal && (
             <button className={`btn-ghost text-xs ${isChecking ? 'opacity-60 pointer-events-none' : ''}`}
               onClick={() => activeSite && runCheck(activeSite.id)} disabled={isChecking || !activeSite}>
-              {isChecking ? <><span className="pulse-dot w-2 h-2 rounded-full bg-accent inline-block mr-1.5" />Checking...</> : <><img src="/sync.svg" className="w-3.5 h-3.5 inline mr-1.5 align-middle" alt="" />Check now</>}
+              {isChecking ? <><span className="pulse-dot w-2 h-2 rounded-full bg-accent inline-block mr-1.5" />{t('Checking...')}</> : <><img src="/sync.svg" className="w-3.5 h-3.5 inline mr-1.5 align-middle" alt="" />{t('Check now')}</>}
             </button>
           )}
-          <button className="btn-ghost text-xs" onClick={() => setShowHistory(true)}>History</button>
-          <button className="btn-ghost text-xs" onClick={onSettings}>⚙ Settings</button>
-          {auth?.enabled && <button className="btn-ghost text-xs" onClick={onLogout}>Log out</button>}
+          <button className="btn-ghost text-xs" onClick={() => setShowHistory(true)}>{t('History')}</button>
+          <button className="btn-ghost text-xs" onClick={onSettings}>{t('⚙ Settings')}</button>
+          {auth?.enabled && <button className="btn-ghost text-xs" onClick={onLogout}>{t('Log out')}</button>}
         </div>
       </header>
 
@@ -914,14 +904,14 @@ function closeTerminal(key) {
             <div className="px-6 pt-8 pb-5 text-center border-b border-border">
               <img src="/hive.svg" className="w-16 h-16 mx-auto mb-4" alt="Proxmox Hive" />
               <h2 className="text-base font-semibold text-white mb-1">Proxmox Hive</h2>
-              <p className="text-xs text-muted mb-3">Update manager for Proxmox VE</p>
+              <p className="text-xs text-muted mb-3">{t('Update manager for Proxmox VE')}</p>
               <span className="inline-block text-[10px] px-2 py-0.5 rounded border border-accent/30 bg-accent/10 text-accent">Mac O Kay</span>
             </div>
             <div className="p-4 space-y-2">
               <a href="https://www.buymeacoffee.com/macokay" target="_blank" rel="noopener noreferrer"
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-white transition-colors"
                 style={{ background: '#FFDD00', color: '#000' }}>
-                ☕ Buy me a coffee
+                {t('☕ Buy me a coffee')}
               </a>
               <a href="https://github.com/macokay/proxmox-hive" target="_blank" rel="noopener noreferrer"
                 className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm text-muted hover:text-white bg-base-800 hover:bg-base-700 border border-border transition-colors">
@@ -929,13 +919,13 @@ function closeTerminal(key) {
               </a>
               <a href="https://github.com/macokay/proxmox-hive/issues" target="_blank" rel="noopener noreferrer"
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs text-muted hover:text-white bg-base-800 hover:bg-base-700 border border-border transition-colors">
-                ⚠ Issues
+                {t('⚠ Issues')}
               </a>
             </div>
             <div className="px-4 pb-4">
               <button onClick={() => setShowAbout(false)}
                 className="w-full text-xs py-2 rounded-lg border border-border text-muted hover:text-white hover:border-accent/40 transition-colors">
-                Close
+                {t('Close')}
               </button>
             </div>
           </div>

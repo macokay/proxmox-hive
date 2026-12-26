@@ -13,6 +13,7 @@ import { testChannel } from '../services/notifications.js'
 import { getHistory, getEntry } from '../services/history.js'
 import { isKeepDays, MAX_KEEP_DAYS, hasSnapshot, listSnapshots } from '../services/snapshots.js'
 import { offboardScript } from '../services/offboard.js'
+import { isLanguage } from '../services/i18n.js'
 import { broadcast } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, checkDockerSocket } from '../services/selfUpdate.js'
 
@@ -53,6 +54,7 @@ router.get('/app-settings', (req, res) => {
 })
 
 router.patch('/app-settings', (req, res) => {
+  if (req.body?.language !== undefined && !isLanguage(req.body.language)) return res.status(400).json({ error: 'Unknown language' })
   saveAppSettings(req.body)
   _updateCache = null
   res.json(getAppSettings())

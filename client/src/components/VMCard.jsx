@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { updateButtonLabel } from '../utils/updateSelection.js'
+import { t, tx, tn } from '../i18n/index.js'
 
 export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelected, onCardSelect }) {
   const totalUpdates = vm?.packages?.length || 0
@@ -29,18 +30,18 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
   }
 
   const statusBadge = () => {
-    if (vm.pending) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border italic">Pending check</span>
-    if (vm.unsupported) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">Not supported</span>
-    if (!vm.running) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">Offline</span>
-    if (vm.noAgent) return <span className="text-xs px-2.5 py-1 rounded-full bg-warning/10 text-warning border border-warning/20">No agent</span>
-    if (vm.error) return <span className="text-xs px-2.5 py-1 rounded-full bg-danger/10 text-danger border border-danger/20">Check failed</span>
+    if (vm.pending) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border italic">{t('Pending check')}</span>
+    if (vm.unsupported) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">{t('Not supported')}</span>
+    if (!vm.running) return <span className="text-xs px-2.5 py-1 rounded-full bg-base-700 text-muted border border-border">{t('Offline')}</span>
+    if (vm.noAgent) return <span className="text-xs px-2.5 py-1 rounded-full bg-warning/10 text-warning border border-warning/20">{t('No agent')}</span>
+    if (vm.error) return <span className="text-xs px-2.5 py-1 rounded-full bg-danger/10 text-danger border border-danger/20">{t('Check failed')}</span>
     if (hasUpdates) return (
       <div className="flex flex-col items-end gap-1">
         <span className="text-2xl font-semibold text-white tabular-nums">{totalUpdates}</span>
-        <span className="text-xs text-muted">update{totalUpdates !== 1 ? 's' : ''}</span>
+        <span className="text-xs text-muted">{tn(totalUpdates, 'update', 'updates', {  })}</span>
       </div>
     )
-    return <span className="text-xs px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/20">Up to date</span>
+    return <span className="text-xs px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/20">{t('Up to date')}</span>
   }
 
   return (
@@ -51,7 +52,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
             <button onClick={e => { e.stopPropagation(); onCardSelect(vm.vmid) }}
               className={`w-5 h-5 rounded border shrink-0 flex items-center justify-center text-[10px] transition-all ${
                 isCardSelected ? 'bg-accent border-accent text-white' : 'border-base-500 hover:border-accent/60'
-              }`} title="Select for batch update">
+              }`} title={t('Select for batch update')}>
               {isCardSelected && '✓'}
             </button>
           )}
@@ -63,7 +64,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
             <div className="text-xs text-muted flex items-center gap-1.5">
               <span>VM {vm.vmid}</span>
               <span className="w-1 h-1 rounded-full bg-base-500" />
-              <span className={vm.running ? 'text-success' : 'text-muted'}>{vm.running ? 'running' : 'stopped'}</span>
+              <span className={vm.running ? 'text-success' : 'text-muted'}>{vm.running ? t('running') : t('stopped')}</span>
             </div>
           </div>
         </div>
@@ -77,21 +78,21 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
       {vm.noAgent && (
         <div className="mb-3 text-xs text-warning/70 bg-warning/5 border border-warning/10 rounded-md px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span>QEMU guest agent not running. Install <span className="font-mono">qemu-guest-agent</span> inside the VM and enable it in Proxmox VM Options.</span>
-            <button onClick={() => setShowAgentHelp(v => !v)} className="shrink-0 text-warning/50 hover:text-warning transition-colors" title="How to fix">
+            <span>{tx('QEMU guest agent not running. Install {span} inside the VM and enable it in Proxmox VM Options.', { span: <span className="font-mono">qemu-guest-agent</span> })}</span>
+            <button onClick={() => setShowAgentHelp(v => !v)} className="shrink-0 text-warning/50 hover:text-warning transition-colors" title={t('How to fix')}>
               {showAgentHelp ? '▲' : '▼'}
             </button>
           </div>
           {showAgentHelp && (
             <div className="mt-2.5 pt-2.5 border-t border-warning/10 space-y-2 text-warning/60">
-              <p className="font-medium text-warning/80">How to fix:</p>
+              <p className="font-medium text-warning/80">{t('How to fix:')}</p>
               <ol className="space-y-1.5 list-none">
-                <li><span className="text-warning/40 mr-1.5">1.</span>In Proxmox: VM → <span className="font-medium text-warning/80">Options</span> → QEMU Guest Agent → <span className="font-medium text-warning/80">Enable ✓</span></li>
-                <li><span className="text-warning/40 mr-1.5">2.</span>If the VM has no network (Cloud-Init): VM → <span className="font-medium text-warning/80">Cloud-Init</span> → IP Config → Edit → set to <span className="font-mono font-medium text-warning/80">DHCP</span> → Regenerate Image → reboot</li>
-                <li><span className="text-warning/40 mr-1.5">3.</span>Inside the VM, run:
+                <li><span className="text-warning/40 mr-1.5">1.</span>{tx('In Proxmox: VM → {span} → QEMU Guest Agent → {span2}', { span: <span className="font-medium text-warning/80">Options</span>, span2: <span className="font-medium text-warning/80">{t('Enable ✓')}</span> })}</li>
+                <li><span className="text-warning/40 mr-1.5">2.</span>{tx('If the VM has no network (Cloud-Init): VM → {span} → IP Config → Edit → set to {span2} → Regenerate Image → reboot', { span: <span className="font-medium text-warning/80">Cloud-Init</span>, span2: <span className="font-mono font-medium text-warning/80">DHCP</span> })}</li>
+                <li><span className="text-warning/40 mr-1.5">3.</span>{t('Inside the VM, run:')}
                   <div className="mt-1 font-mono bg-base-900/60 rounded px-2 py-1 text-warning/80 select-all">sudo apt update && sudo apt install -y qemu-guest-agent</div>
                 </li>
-                <li><span className="text-warning/40 mr-1.5">4.</span>Reboot the VM — the agent starts automatically on boot.</li>
+                <li><span className="text-warning/40 mr-1.5">4.</span>{t('Reboot the VM — the agent starts automatically on boot.')}</li>
               </ol>
             </div>
           )}
@@ -100,7 +101,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
 
       {vm.unsupported && (
         <div className="mb-3 text-xs text-muted bg-base-900 border border-border rounded-md px-3 py-2">
-          Windows VM. Hive updates Linux guests with apt through the guest agent, so this VM is not checked. Untick it under Settings → Monitored VMs to hide it.
+          {t('Windows VM. Hive updates Linux guests with apt through the guest agent, so this VM is not checked. Untick it under Settings → Monitored VMs to hide it.')}
         </div>
       )}
 
@@ -108,14 +109,14 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
         <div className="mb-4 space-y-1">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] text-muted uppercase tracking-wider">
-              {selectionCount === allPkgNames.length ? 'All selected' : `${selectionCount} of ${allPkgNames.length} selected`}
+              {selectionCount === allPkgNames.length ? t('All selected') : t('{selected} of {total} selected', { selected: selectionCount, total: allPkgNames.length })}
             </span>
             <div className="flex gap-2">
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => setSelectedPkgs(null)}>All</button>
+                onClick={() => setSelectedPkgs(null)}>{t('All')}</button>
               <span className="text-[10px] text-border">·</span>
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => setSelectedPkgs(new Set())}>None</button>
+                onClick={() => setSelectedPkgs(new Set())}>{t('None')}</button>
             </div>
           </div>
           {vm.packages?.slice(0, expanded ? undefined : SHOW_COUNT).map((pkg, i) => (
@@ -134,7 +135,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
           {hiddenCount > 0 && (
             <button onClick={() => setExpanded(v => !v)}
               className="w-full text-[11px] text-accent/70 hover:text-accent py-1.5 px-2.5 rounded-md border border-dashed border-border/40 hover:border-accent/30 transition-all text-center">
-              {expanded ? '↑ Show less' : `↓ Show ${hiddenCount} more`}
+              {expanded ? t('↑ Show less') : t('↓ Show {count} more', { count: hiddenCount })}
             </button>
           )}
         </div>
@@ -144,7 +145,7 @@ export default function VMCard({ vm, onUpdate, updating, delay = 0, isCardSelect
         <button className="btn-primary w-full justify-center" onClick={handleUpdate}
           disabled={updating || selectionCount === 0}>
           {updating
-            ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />Updating...</>
+            ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />{t('Updating...')}</>
             : updateButtonLabel(selectionCount, allPkgNames.length)
           }
         </button>

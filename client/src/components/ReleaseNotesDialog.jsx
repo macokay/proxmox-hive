@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ReleaseNotesMarkdown, { safeNotesLink } from './ReleaseNotesMarkdown.jsx'
 import './ReleaseNotesDialog.css'
+import { t } from '../i18n/index.js'
 
 export { safeNotesLink } from './ReleaseNotesMarkdown.jsx'
 
@@ -26,7 +27,7 @@ export default function ReleaseNotesDialog({ app, onClose }) {
       signal: controller.signal
     }).then(async response => {
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Could not load release notes.')
+      if (!response.ok) throw new Error(result.error || t('Could not load release notes.'))
       setData(result)
     }).catch(err => { if (err.name !== 'AbortError') setError(err.message) })
     return () => controller.abort()
@@ -35,29 +36,29 @@ export default function ReleaseNotesDialog({ app, onClose }) {
   return <dialog ref={dialog} onClose={onClose} className="rn-dialog" aria-labelledby="rn-title">
     <header className="rn-header">
       <div>
-        <h2 id="rn-title">Release notes · {app.displayName || app.name}</h2>
+        <h2 id="rn-title">{t('Release notes · {name}', { name: app.displayName || app.name })}</h2>
         <p className="rn-version">{app.currentVersion} → {app.newVersion}</p>
       </div>
-      <button className="rn-close" onClick={onClose} aria-label="Close">✕</button>
+      <button className="rn-close" onClick={onClose} aria-label={t('Close')}>✕</button>
     </header>
     <div className="rn-body">
-      {link && <p className="rn-message"><a href={link} target="_blank" rel="noopener noreferrer">Open original release notes ↗</a></p>}
-      {notes?.type === 'github' && !data && !error && <p className="rn-message">Loading release notes…</p>}
+      {link && <p className="rn-message"><a href={link} target="_blank" rel="noopener noreferrer">{t('Open original release notes ↗')}</a></p>}
+      {notes?.type === 'github' && !data && !error && <p className="rn-message">{t('Loading release notes…')}</p>}
       {error && <p className="rn-notice">{error}</p>}
-      {data?.incomplete && <p className="rn-notice">Some intermediate releases may be missing. Review the original changelog.</p>}
+      {data?.incomplete && <p className="rn-notice">{t('Some intermediate releases may be missing. Review the original changelog.')}</p>}
       {data?.releases.map(release => {
         const original = safeNotesLink(release.url)
         return <section key={release.tag} className="rn-release">
           <div className="rn-release-heading">
             <h3>{release.tag}</h3>
-            {original && <a href={original} target="_blank" rel="noopener noreferrer">Original ↗</a>}
+            {original && <a href={original} target="_blank" rel="noopener noreferrer">{t('Original ↗')}</a>}
           </div>
-          {release.breaking && <p className="rn-notice">Possible breaking changes in this release. Review them before updating.</p>}
+          {release.breaking && <p className="rn-notice">{t('Possible breaking changes in this release. Review them before updating.')}</p>}
           <ReleaseNotesMarkdown body={release.body} base={original || undefined} />
-          {release.truncated && <p className="rn-notice">Notes truncated. Open the original release.</p>}
+          {release.truncated && <p className="rn-notice">{t('Notes truncated. Open the original release.')}</p>}
         </section>
       })}
-      {error && notes?.type === 'github' && /^[\w.-]+\/[\w.-]+$/.test(notes.repo || '') && <a href={'https://github.com/' + notes.repo + '/releases'} target="_blank" rel="noopener noreferrer">Open GitHub releases ↗</a>}
+      {error && notes?.type === 'github' && /^[\w.-]+\/[\w.-]+$/.test(notes.repo || '') && <a href={'https://github.com/' + notes.repo + '/releases'} target="_blank" rel="noopener noreferrer">{t('Open GitHub releases ↗')}</a>}
     </div>
   </dialog>
 }

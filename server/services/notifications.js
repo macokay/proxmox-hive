@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { tr, trn } from './i18n.js'
+import { getAppSettings } from './config.js'
 
 // ─── Channel type definitions ─────────────────────────────────────────────────
 
@@ -23,36 +25,36 @@ const guests = data => [
 const updateTotal = data => data.nodeUpdates + guests(data).reduce((a, g) => a + (g.updates || 0), 0)
 
 // The first ten things a check could not do, each cut to a readable length
-function errorLines(errors = []) {
+function errorLines(errors = [], lang) {
   const lines = errors.slice(0, 10).map(e => (e.length > 200 ? `${e.slice(0, 199)}…` : e))
-  if (errors.length > 10) lines.push(`and ${errors.length - 10} more`)
+  if (errors.length > 10) lines.push(tr(lang, 'and {n} more', { n: errors.length - 10 }))
   return lines
 }
 
-const breakingNotice = data => {
+const breakingNotice = (data, lang) => {
   const names = (data.breakingChanges || []).slice(0, 10).map(a => a.name)
-  return names.length ? 'Possible breaking changes: ' + names.join(', ') : ''
+  return names.length ? tr(lang, 'Possible breaking changes: {names}', { names: names.join(', ') }) : ''
 }
 
 // Title and text for services that show plain notifications (Gotify, ntfy)
-function plainMessage(type, data) {
+function plainMessage(type, data, lang) {
   const site = data.siteName || 'Proxmox'
   if (type === 'updates_found') {
     const total = updateTotal(data)
     const lines = []
-    if (data.nodeUpdates > 0) lines.push(`Proxmox node: ${data.nodeUpdates}`)
+    if (data.nodeUpdates > 0) lines.push(tr(lang, 'Proxmox node: {n}', { n: data.nodeUpdates }))
     for (const g of guests(data)) {
       if (g.updates > 0) lines.push(`${g.name} (${g.kind} ${g.vmid}): ${g.updates}`)
     }
-    return { title: `${site}: ${total} update${total !== 1 ? 's' : ''} available`, message: [...lines, breakingNotice(data)].filter(Boolean).join('\n') }
+    return { title: trn(lang, total, '{site}: {n} update available', '{site}: {n} updates available', { site }), message: [...lines, breakingNotice(data, lang)].filter(Boolean).join('\n') }
   }
   if (type === 'check_failed') {
-    return { title: `${site}: check failed`, message: errorLines(data.errors).join('\n'), failed: true }
+    return { title: tr(lang, '{site}: check failed', { site }), message: errorLines(data.errors, lang).join('\n'), failed: true }
   }
   if (type === 'update_complete') {
-    return { title: `${site}: update ${data.success ? 'complete' : 'failed'}`, message: String(data.target), failed: !data.success }
+    return { title: tr(lang, data.success ? '{site}: update complete' : '{site}: update failed', { site }), message: String(data.target), failed: !data.success }
   }
-  return { title: `${site}: all up to date`, message: 'Nothing to update.' }
+  return { title: tr(lang, '{site}: all up to date', { site }), message: tr(lang, 'Nothing to update.') }
 }
 
 const gotifyPayload = ({ title, message, failed }) => ({ title, message, priority: failed ? 8 : 5 })
@@ -68,52 +70,52 @@ function ntfyRequest(value, { title, message, failed }) {
   return { url: url.href, payload: { topic: decodeURIComponent(topic), title, message, priority: failed ? 4 : 3 } }
 }
 
-function discordPayload(type, data) {
+function discordPayload(type, data, lang) {
   const embeds = []
   if (type === 'updates_found') {
     const total = updateTotal(data)
     const fields = []
-    if (data.nodeUpdates > 0) fields.push({ name: '🖥️ Proxmox Node', value: `${data.nodeUpdates} package${data.nodeUpdates !== 1 ? 's' : ''}`, inline: true })
+    if (data.nodeUpdates > 0) fields.push({ name: '🖥️ Proxmox Node', value: trn(lang, data.nodeUpdates, '{n} package', '{n} packages'), inline: true })
     guests(data).forEach(g => {
-      if (g.updates > 0) fields.push({ name: `📦 ${g.name} (${g.kind} ${g.vmid})`, value: `${g.updates} package${g.updates !== 1 ? 's' : ''}`, inline: true })
+      if (g.updates > 0) fields.push({ name: `📦 ${g.name} (${g.kind} ${g.vmid})`, value: trn(lang, g.updates, '{n} package', '{n} packages'), inline: true })
     })
-    embeds.push({ title: `🔄 ${total} update${total !== 1 ? 's' : ''} available`, description: [`**${data.siteName || 'Proxmox'}** has updates ready.`, breakingNotice(data)].filter(Boolean).join('\n'), color: 0x3b82f6, fields, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
+    embeds.push({ title: trn(lang, total, '🔄 {n} update available', '🔄 {n} updates available'), description: [tr(lang, '**{site}** has updates ready.', { site: data.siteName || 'Proxmox' }), breakingNotice(data, lang)].filter(Boolean).join('\n'), color: 0x3b82f6, fields, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   } else if (type === 'update_complete') {
-    embeds.push({ title: data.success ? '✅ Update complete' : '❌ Update failed', description: `**${data.siteName || ''}** — **${data.target}**`, color: data.success ? 0x10b981 : 0xef4444, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
+    embeds.push({ title: tr(lang, data.success ? '✅ Update complete' : '❌ Update failed'), description: `**${data.siteName || ''}** — **${data.target}**`, color: data.success ? 0x10b981 : 0xef4444, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   } else if (type === 'check_failed') {
-    embeds.push({ title: '❌ Check failed', description: [`**${data.siteName || 'Proxmox'}**`, ...errorLines(data.errors)].join('\n'), color: 0xef4444, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
+    embeds.push({ title: tr(lang, '❌ Check failed'), description: [`**${data.siteName || 'Proxmox'}**`, ...errorLines(data.errors, lang)].join('\n'), color: 0xef4444, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   } else if (type === 'check_complete_no_updates') {
-    embeds.push({ title: '✅ All up to date', description: `**${data.siteName || 'Proxmox'}** — nothing to update.`, color: 0x10b981, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
+    embeds.push({ title: tr(lang, '✅ All up to date'), description: tr(lang, '**{site}** — nothing to update.', { site: data.siteName || 'Proxmox' }), color: 0x10b981, footer: { text: 'Proxmox Hive' }, timestamp: new Date().toISOString() })
   }
   return { embeds }
 }
 
-function slackPayload(type, data) {
+function slackPayload(type, data, lang) {
   let text = ''
   if (type === 'updates_found') {
     const total = updateTotal(data)
-    text = [`🔄 *${data.siteName || 'Proxmox'}*: ${total} update${total !== 1 ? 's' : ''} available`, breakingNotice(data)].filter(Boolean).join('\n')
+    text = [trn(lang, total, '🔄 *{site}*: {n} update available', '🔄 *{site}*: {n} updates available', { site: data.siteName || 'Proxmox' }), breakingNotice(data, lang)].filter(Boolean).join('\n')
   } else if (type === 'update_complete') {
-    text = `${data.success ? '✅' : '❌'} *${data.siteName || ''}* — ${data.target}: ${data.success ? 'updated successfully' : 'update failed'}`
+    text = `${data.success ? '✅' : '❌'} *${data.siteName || ''}* — ${data.target}: ${tr(lang, data.success ? 'updated successfully' : 'update failed')}`
   } else if (type === 'check_failed') {
-    text = [`❌ *${data.siteName || 'Proxmox'}*: check failed`, ...errorLines(data.errors)].join('\n')
+    text = [tr(lang, '❌ *{site}*: check failed', { site: data.siteName || 'Proxmox' }), ...errorLines(data.errors, lang)].join('\n')
   } else if (type === 'check_complete_no_updates') {
-    text = `✅ *${data.siteName || 'Proxmox'}*: All up to date`
+    text = tr(lang, '✅ *{site}*: All up to date', { site: data.siteName || 'Proxmox' })
   }
   return { text }
 }
 
-function teamsPayload(type, data) {
+function teamsPayload(type, data, lang) {
   let text = ''
   if (type === 'updates_found') {
     const total = updateTotal(data)
-    text = [`**${data.siteName || 'Proxmox'}**: ${total} update${total !== 1 ? 's' : ''} available`, breakingNotice(data)].filter(Boolean).join('\n')
+    text = [trn(lang, total, '**{site}**: {n} update available', '**{site}**: {n} updates available', { site: data.siteName || 'Proxmox' }), breakingNotice(data, lang)].filter(Boolean).join('\n')
   } else if (type === 'update_complete') {
-    text = `**${data.siteName || ''}** — ${data.target}: ${data.success ? 'updated successfully ✅' : 'update failed ❌'}`
+    text = `**${data.siteName || ''}** — ${data.target}: ${tr(lang, data.success ? 'updated successfully ✅' : 'update failed ❌')}`
   } else if (type === 'check_failed') {
-    text = [`**${data.siteName || 'Proxmox'}**: check failed ❌`, ...errorLines(data.errors)].join('\n\n')
+    text = [tr(lang, '**{site}**: check failed ❌', { site: data.siteName || 'Proxmox' }), ...errorLines(data.errors, lang)].join('\n\n')
   } else if (type === 'check_complete_no_updates') {
-    text = `**${data.siteName || 'Proxmox'}**: All up to date ✅`
+    text = tr(lang, '**{site}**: All up to date ✅', { site: data.siteName || 'Proxmox' })
   }
   return { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', body: [{ type: 'TextBlock', text, wrap: true }] } }] }
 }
@@ -122,14 +124,14 @@ function webhookPayload(type, data) {
   return { type, timestamp: new Date().toISOString(), ...data }
 }
 
-function buildRequest(channel, type, data) {
-  if (channel.type === 'ntfy') return ntfyRequest(channel.url, plainMessage(type, data))
+function buildRequest(channel, type, data, lang) {
+  if (channel.type === 'ntfy') return ntfyRequest(channel.url, plainMessage(type, data, lang))
   const url = webhookUrl(channel.url)
   switch (channel.type) {
-    case 'discord': return { url, payload: discordPayload(type, data) }
-    case 'slack':   return { url, payload: slackPayload(type, data) }
-    case 'teams':   return { url, payload: teamsPayload(type, data) }
-    case 'gotify':  return { url, payload: gotifyPayload(plainMessage(type, data)) }
+    case 'discord': return { url, payload: discordPayload(type, data, lang) }
+    case 'slack':   return { url, payload: slackPayload(type, data, lang) }
+    case 'teams':   return { url, payload: teamsPayload(type, data, lang) }
+    case 'gotify':  return { url, payload: gotifyPayload(plainMessage(type, data, lang)) }
     default:        return { url, payload: webhookPayload(type, data) }
   }
 }
@@ -153,7 +155,7 @@ function webhookUrl(value) {
   return url.href
 }
 
-export async function notify(site, type, data) {
+export async function notify(site, type, data, language = getAppSettings().language) {
   const channels = site?.notifications?.channels || []
   const enriched = { ...data, siteName: site?.name }
 
@@ -177,7 +179,7 @@ export async function notify(site, type, data) {
     }
 
     try {
-      const { url, payload } = buildRequest(channel, type, enriched)
+      const { url, payload } = buildRequest(channel, type, enriched, language)
       await axios.post(url, payload, { timeout: 5000 })
     } catch (e) {
       console.error(`Notification failed [${channel.name}]:`, e.message)
@@ -187,18 +189,18 @@ export async function notify(site, type, data) {
 
 // ─── Test a single channel ────────────────────────────────────────────────────
 
-export async function testChannel(channel) {
-  const hello = { title: 'Proxmox Hive connected', message: `Channel ${channel.name} is working.` }
+export async function testChannel(channel, language = getAppSettings().language) {
+  const hello = { title: tr(language, 'Proxmox Hive connected'), message: tr(language, 'Channel {name} is working.', { name: channel.name }) }
   let url = channel.url
   let testPayload
   if (channel.type === 'ntfy') {
     ({ url, payload: testPayload } = ntfyRequest(channel.url, hello))
   } else if (channel.type === 'discord') {
-    testPayload = { embeds: [{ title: '✅ Proxmox Hive connected', description: `Channel **${channel.name}** is working.`, color: 0x10b981, timestamp: new Date().toISOString() }] }
+    testPayload = { embeds: [{ title: tr(language, '✅ Proxmox Hive connected'), description: tr(language, 'Channel **{name}** is working.', { name: channel.name }), color: 0x10b981, timestamp: new Date().toISOString() }] }
   } else if (channel.type === 'slack') {
-    testPayload = { text: `✅ Proxmox Hive — channel *${channel.name}* is connected.` }
+    testPayload = { text: tr(language, '✅ Proxmox Hive — channel *{name}* is connected.', { name: channel.name }) }
   } else if (channel.type === 'teams') {
-    testPayload = { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', body: [{ type: 'TextBlock', text: `✅ Proxmox Hive — ${channel.name} is connected.`, wrap: true }] } }] }
+    testPayload = { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', body: [{ type: 'TextBlock', text: tr(language, '✅ Proxmox Hive — {name} is connected.', { name: channel.name }), wrap: true }] } }] }
   } else if (channel.type === 'gotify') {
     testPayload = gotifyPayload(hello)
   } else {

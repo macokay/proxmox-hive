@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ReleaseNotesMarkdown, { safeNotesLink } from './ReleaseNotesMarkdown.jsx'
 import './ReleaseNotesDialog.css'
+import { t } from '../i18n/index.js'
 
 const KEY = 'hive.whatsNew.seen'
 
@@ -44,10 +45,10 @@ export default function WhatsNewDialog() {
   return <dialog ref={dialog} onClose={close} className="rn-dialog" aria-labelledby="wn-title">
     <header className="rn-header">
       <div>
-        <h2 id="wn-title">What's new in Proxmox Hive</h2>
-        <p className="rn-version">Version {data.current}</p>
+        <h2 id="wn-title">{t('What\'s new in Proxmox Hive')}</h2>
+        <p className="rn-version">{t('Version {current}', { current: data.current })}</p>
       </div>
-      <button className="rn-close" onClick={() => dialog.current.close()} aria-label="Close">✕</button>
+      <button className="rn-close" onClick={() => dialog.current.close()} aria-label={t('Close')}>✕</button>
     </header>
     <div className="rn-body">
       {data.releases.map(release => {
@@ -55,16 +56,16 @@ export default function WhatsNewDialog() {
         return <section key={release.tag} className="rn-release">
           <div className="rn-release-heading">
             <h3>{release.tag}</h3>
-            {original && <a href={original} target="_blank" rel="noopener noreferrer">Original ↗</a>}
+            {original && <a href={original} target="_blank" rel="noopener noreferrer">{t('Original ↗')}</a>}
           </div>
           <ReleaseNotesMarkdown body={release.body} base={original || undefined} />
-          {release.truncated && <p className="rn-notice">Notes truncated. Open the original release.</p>}
+          {release.truncated && <p className="rn-notice">{t('Notes truncated. Open the original release.')}</p>}
         </section>
       })}
-      {data.incomplete && <p className="rn-notice">Some releases may be missing. See all releases on GitHub.</p>}
+      {data.incomplete && <p className="rn-notice">{t('Some releases may be missing. See all releases on GitHub.')}</p>}
     </div>
     <footer className="rn-footer">
-      <button className="btn-primary" onClick={() => dialog.current.close()}>Got it</button>
+      <button className="btn-primary" onClick={() => dialog.current.close()}>{t('Got it')}</button>
     </footer>
   </dialog>
 }
