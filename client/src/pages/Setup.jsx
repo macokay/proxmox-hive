@@ -1,8 +1,9 @@
 import { SSHHowButton } from '../components/SSHHowModal.jsx'
 import { NotificationChannels, TimezoneSelect, TimeInput } from './Settings.jsx'
 import { useState } from 'react'
+import { t, tx, tn, msg } from '../i18n/index.js'
 
-const STEPS = ['SSH Access', 'Select LXC', 'Schedule & Notifications', 'Name your site']
+const STEPS = [msg('SSH Access'), msg('Select LXC'), msg('Schedule & Notifications'), msg('Name your site')]
 
 function CopyBlock({ icon, where, hint, steps }) {
   const [copied, setCopied] = useState(false)
@@ -42,7 +43,7 @@ function CopyBlock({ icon, where, hint, steps }) {
           className={`shrink-0 flex items-center gap-1 text-[10px] font-medium px-2.5 py-1 rounded border transition-all ${
             copied ? 'border-success/40 text-success bg-success/10' : 'border-border text-muted hover:text-white hover:border-base-500'
           }`}>
-          {copied ? '✓ Copied' : '⎘ Copy'}
+          {copied ? t('✓ Copied') : t('⎘ Copy')}
         </button>
       </div>
       <div className="px-4 pb-3.5 font-mono text-xs space-y-1.5 leading-relaxed">
@@ -80,7 +81,7 @@ function StepIndicator({ step }) {
           }`}>
             {i < step ? '✓' : i + 1}
           </div>
-          <span className={`text-sm hidden sm:block ${i === step ? 'text-white' : 'text-muted'}`}>{label}</span>
+          <span className={`text-sm hidden sm:block ${i === step ? 'text-white' : 'text-muted'}`}>{t(label)}</span>
           {i < STEPS.length - 1 && (
             <div className={`w-8 h-px mx-1 transition-all duration-500 ${i < step ? 'bg-success' : 'bg-border'}`} />
           )}
@@ -118,10 +119,10 @@ function SSHStep({ data, onChange, onNext }) {
 
   function validate() {
     const e = {}
-    if (!data.host?.trim()) e.host = 'Required'
-    if (!data.username?.trim()) e.username = 'Required'
-    if (authMode === 'key' && !data.privateKey?.trim()) e.auth = 'Paste your SSH private key'
-    if (authMode === 'password' && !data.password?.trim()) e.auth = 'Enter a password'
+    if (!data.host?.trim()) e.host = t('Required')
+    if (!data.username?.trim()) e.username = t('Required')
+    if (authMode === 'key' && !data.privateKey?.trim()) e.auth = t('Paste your SSH private key')
+    if (authMode === 'password' && !data.password?.trim()) e.auth = t('Enter a password')
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -137,7 +138,7 @@ function SSHStep({ data, onChange, onNext }) {
       })
       setResult(await r.json())
     } catch {
-      setResult({ ok: false, error: 'Connection error' })
+      setResult({ ok: false, error: t('Connection error') })
     }
     setTesting(false)
   }
@@ -149,7 +150,7 @@ function SSHStep({ data, onChange, onNext }) {
     const r = await fetch('/api/setup/test-ssh', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
-    }).then(r => r.json()).catch(() => ({ ok: false, error: 'Connection error' }))
+    }).then(r => r.json()).catch(() => ({ ok: false, error: t('Connection error') }))
     setResult(r)
     setTesting(false)
     if (r.ok) setTimeout(onNext, 400)
@@ -164,8 +165,8 @@ function SSHStep({ data, onChange, onNext }) {
   return (
     <div className="fade-up space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-white mb-1">SSH Access</h2>
-        <p className="text-sm text-muted">Create a dedicated user on your Proxmox host with passwordless sudo access.</p>
+        <h2 className="text-xl font-semibold text-white mb-1">{t('SSH Access')}</h2>
+        <p className="text-sm text-muted">{t('Create a dedicated user on your Proxmox host with passwordless sudo access.')}</p>
 
         <div className="mt-4 space-y-2 font-sans">
 
@@ -175,18 +176,18 @@ function SSHStep({ data, onChange, onNext }) {
               className="w-full px-4 py-2.5 flex items-center justify-between text-left transition-colors hover:bg-base-700/40"
               style={{ background: openOption === 'A' ? 'rgba(79,142,247,0.08)' : undefined }}>
               <div className="flex items-center gap-2">
-                <span className={`font-semibold text-xs ${openOption === 'A' ? 'text-accent' : 'text-white'}`}>Option A — Dedicated user + SSH key</span>
-                <span className="text-[10px] text-accent/70 bg-accent/10 px-1.5 py-0.5 rounded-full border border-accent/20">Recommended</span>
+                <span className={`font-semibold text-xs ${openOption === 'A' ? 'text-accent' : 'text-white'}`}>{t('Option A — Dedicated user + SSH key')}</span>
+                <span className="text-[10px] text-accent/70 bg-accent/10 px-1.5 py-0.5 rounded-full border border-accent/20">{t('Recommended')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-muted">least privilege</span>
+                <span className="text-[10px] text-muted">{t('least privilege')}</span>
                 <span className={`text-muted text-xs transition-transform duration-200 ${openOption === 'A' ? 'rotate-180' : ''}`}>▾</span>
               </div>
             </button>
             {openOption === 'A' && (
               <>
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — Step 1: Create user"
-                  hint='Proxmox web UI → select your node → "Shell" tab, or: ssh root@PROXMOX-IP'
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — Step 1: Create user')}
+                  hint={t('Proxmox web UI → select your node → "Shell" tab, or: ssh root@PROXMOX-IP')}
                   steps={[
                     'apt install sudo -y',
                     'id pvehive &>/dev/null && (deluser --remove-home pvehive 2>/dev/null || userdel -rf pvehive 2>/dev/null) || true',
@@ -194,7 +195,7 @@ function SSHStep({ data, onChange, onNext }) {
                     { cmd: "printf 'Defaults:pvehive !requiretty\\npvehive ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/pvehive", note: '' },
                     'chmod 440 /etc/sudoers.d/pvehive',
                   ]} />
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — Step 2: Generate & install SSH key"
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — Step 2: Generate & install SSH key')}
                   steps={[
                     'rm -f ~/.ssh/pvehive ~/.ssh/pvehive.pub',
                     'ssh-keygen -t ed25519 -f ~/.ssh/pvehive -N ""',
@@ -204,13 +205,13 @@ function SSHStep({ data, onChange, onNext }) {
                     'chown -R pvehive:pvehive /home/pvehive/.ssh',
                     'ssh -i ~/.ssh/pvehive -o BatchMode=yes -o StrictHostKeyChecking=accept-new pvehive@localhost echo "Login OK"',
                   ]} />
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — Step 3: Get private key"
-                  hint="Copy ALL output and paste it in the field below"
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — Step 3: Get private key')}
+                  hint={t('Copy ALL output and paste it in the field below')}
                   steps={['cat ~/.ssh/pvehive']} />
                 <div className="px-4 py-2.5 bg-base-700/40 border-t border-border text-[10px] text-muted space-y-1">
-                  <div>→ Username: <span className="font-mono text-white">pvehive</span></div>
-                  <div>→ <span className="text-yellow-400 font-semibold">-N ""</span> means no passphrase — required, keys with passphrases are not supported</div>
-                  <div>→ Paste the <span className="text-white">private key</span> (the file <span className="font-mono">~/.ssh/pvehive</span>, not <span className="font-mono">~/.ssh/pvehive.pub</span>)</div>
+                  <div>{tx('→ Username: {span}', { span: <span className="font-mono text-white">pvehive</span> })}</div>
+                  <div>→ <span className="text-yellow-400 font-semibold">-N ""</span> {t('means no passphrase — required, keys with passphrases are not supported')}</div>
+                  <div>{tx('→ Paste the {span} (the file {span2}, not {span3})', { span: <span className="text-white">{t('private key')}</span>, span2: <span className="font-mono">~/.ssh/pvehive</span>, span3: <span className="font-mono">~/.ssh/pvehive.pub</span> })}</div>
                 </div>
               </>
             )}
@@ -222,23 +223,23 @@ function SSHStep({ data, onChange, onNext }) {
               className="w-full px-4 py-2.5 flex items-center justify-between text-left transition-colors hover:bg-base-700/40"
               style={{ background: openOption === 'B' ? 'rgba(255,255,255,0.04)' : undefined }}>
               <div className="flex items-center gap-2">
-                <span className="text-white font-semibold text-xs">Option B — Root + SSH key</span>
-                <span className="text-[10px] text-muted bg-base-700 px-1.5 py-0.5 rounded-full border border-border">Simpler</span>
+                <span className="text-white font-semibold text-xs">{t('Option B — Root + SSH key')}</span>
+                <span className="text-[10px] text-muted bg-base-700 px-1.5 py-0.5 rounded-full border border-border">{t('Simpler')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-muted">no extra user</span>
+                <span className="text-[10px] text-muted">{t('no extra user')}</span>
                 <span className={`text-muted text-xs transition-transform duration-200 ${openOption === 'B' ? 'rotate-180' : ''}`}>▾</span>
               </div>
             </button>
             {openOption === 'B' && (
               <>
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — Step 1: Allow root SSH key login"
-                  hint='Proxmox web UI → select your node → "Shell" tab, or: ssh root@PROXMOX-IP'
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — Step 1: Allow root SSH key login')}
+                  hint={t('Proxmox web UI → select your node → "Shell" tab, or: ssh root@PROXMOX-IP')}
                   steps={[
                     "sed -i 's/^#*PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config",
                     'systemctl reload sshd',
                   ]} />
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — Step 2: Generate & install SSH key"
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — Step 2: Generate & install SSH key')}
                   steps={[
                     'rm -f ~/.ssh/pvehive ~/.ssh/pvehive.pub',
                     'ssh-keygen -t ed25519 -f ~/.ssh/pvehive -N ""',
@@ -246,13 +247,13 @@ function SSHStep({ data, onChange, onNext }) {
                     'chmod 600 ~/.ssh/authorized_keys',
                     'ssh -i ~/.ssh/pvehive -o BatchMode=yes -o StrictHostKeyChecking=accept-new root@localhost echo "Login OK"',
                   ]} />
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — Step 3: Get private key"
-                  hint="Copy ALL output and paste it in the field below"
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — Step 3: Get private key')}
+                  hint={t('Copy ALL output and paste it in the field below')}
                   steps={['cat ~/.ssh/pvehive']} />
                 <div className="px-4 py-2.5 bg-base-700/40 border-t border-border text-[10px] text-muted space-y-1">
-                  <div>→ Username: <span className="font-mono text-white">root</span></div>
-                  <div>→ <span className="text-yellow-400 font-semibold">-N ""</span> means no passphrase — required</div>
-                  <div>→ Paste the <span className="text-white">private key</span> (the file <span className="font-mono">~/.ssh/pvehive</span>, not <span className="font-mono">~/.ssh/pvehive.pub</span>)</div>
+                  <div>{tx('→ Username: {span}', { span: <span className="font-mono text-white">root</span> })}</div>
+                  <div>→ <span className="text-yellow-400 font-semibold">-N ""</span> {t('means no passphrase — required')}</div>
+                  <div>{tx('→ Paste the {span} (the file {span2}, not {span3})', { span: <span className="text-white">{t('private key')}</span>, span2: <span className="font-mono">~/.ssh/pvehive</span>, span3: <span className="font-mono">~/.ssh/pvehive.pub</span> })}</div>
                 </div>
               </>
             )}
@@ -264,29 +265,29 @@ function SSHStep({ data, onChange, onNext }) {
               className="w-full px-4 py-2.5 flex items-center justify-between text-left transition-colors hover:bg-warning/5"
               style={{ background: openOption === 'C' ? 'rgba(245,158,11,0.05)' : undefined }}>
               <div className="flex items-center gap-2">
-                <span className="text-warning/80 font-semibold text-xs">Option C — Password</span>
-                <span className="text-[10px] text-warning/60 bg-warning/10 px-1.5 py-0.5 rounded-full border border-warning/20">Not recommended</span>
+                <span className="text-warning/80 font-semibold text-xs">{t('Option C — Password')}</span>
+                <span className="text-[10px] text-warning/60 bg-warning/10 px-1.5 py-0.5 rounded-full border border-warning/20">{t('Not recommended')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-muted">only if you don't want keys</span>
+                <span className="text-[10px] text-muted">{t('only if you don\'t want keys')}</span>
                 <span className={`text-muted text-xs transition-transform duration-200 ${openOption === 'C' ? 'rotate-180' : ''}`}>▾</span>
               </div>
             </button>
             {openOption === 'C' && (
               <>
-                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where="Proxmox host — as root"
-                  hint='Proxmox web UI → select your node → "Shell" tab, or: ssh root@PROXMOX-IP'
+                <CopyBlock icon={<img src="/proxmox.svg" className="w-4 h-4 align-middle" alt="" />} where={t('Proxmox host — as root')}
+                  hint={t('Proxmox web UI → select your node → "Shell" tab, or: ssh root@PROXMOX-IP')}
                   steps={[
                     'apt install sudo -y',
                     'adduser pvehive --gecos ""',
                     { cmd: "printf 'Defaults:pvehive !requiretty\\npvehive ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/pvehive", note: '' },
                     'chmod 440 /etc/sudoers.d/pvehive',
-                    { cmd: 'passwd pvehive', note: '← set a password when prompted' },
+                    { cmd: 'passwd pvehive', note: t('← set a password when prompted') },
                   ]} />
                 <div className="px-4 py-2.5 bg-warning/5 border-t border-warning/20 text-[10px] text-muted space-y-1">
-                  <div>→ Username: <span className="font-mono text-white">pvehive</span></div>
-                  <div>→ Auth: select <span className="text-white">Password</span> below and enter the password you set with <span className="font-mono">passwd</span></div>
-                  <div className="text-warning/70">⚠ Password auth is less secure — prefer SSH keys if possible</div>
+                  <div>{tx('→ Username: {span}', { span: <span className="font-mono text-white">pvehive</span> })}</div>
+                  <div>{tx('→ Auth: select {span} below and enter the password you set with {span2}', { span: <span className="text-white">{t('Password')}</span>, span2: <span className="font-mono">passwd</span> })}</div>
+                  <div className="text-warning/70">{t('⚠ Password auth is less secure — prefer SSH keys if possible')}</div>
                 </div>
               </>
             )}
@@ -299,12 +300,12 @@ function SSHStep({ data, onChange, onNext }) {
       <div className="grid grid-cols-3 gap-3">
         <div className="col-span-2">
           <div className="flex items-center justify-between mb-1">
-            <label className="label mb-0">Host / IP</label>
+            <label className="label mb-0">{t('Host / IP')}</label>
             <button type="button" onClick={discover} disabled={discovering}
               className="flex items-center gap-1 text-[10px] text-accent/70 hover:text-accent transition-colors disabled:opacity-50">
               {discovering
-                ? <><span className="pulse-dot w-1.5 h-1.5 rounded-full bg-accent inline-block mr-1" />Scanning...</>
-                : '⊕ Autodiscover'}
+                ? <><span className="pulse-dot w-1.5 h-1.5 rounded-full bg-accent inline-block mr-1" />{t('Scanning...')}</>
+                : t('⊕ Autodiscover')}
             </button>
           </div>
           <input className={`input ${errors.host ? 'border-danger/60 focus:border-danger/80' : ''}`}
@@ -314,12 +315,11 @@ function SSHStep({ data, onChange, onNext }) {
           {discoveredHosts !== null && (
             <div className="mt-1.5">
               {discoveredHosts.length === 0 ? (
-                <p className="text-xs text-muted">No Proxmox hosts found on port 8006 — enter IP manually.</p>
+                <p className="text-xs text-muted">{t('No Proxmox hosts found on port 8006 — enter IP manually.')}</p>
               ) : (
                 <div className="rounded-lg border border-accent/30 bg-base-800 overflow-hidden">
                   <div className="px-3 py-1.5 text-[10px] text-muted border-b border-border">
-                    {discoveredHosts.length} host{discoveredHosts.length !== 1 ? 's' : ''} found — click to select
-                  </div>
+                    {tn(discoveredHosts.length, '{length} host found — click to select', '{length} hosts found — click to select', { length: discoveredHosts.length })}</div>
                   {discoveredHosts.map(ip => (
                     <button key={ip} type="button"
                       onClick={() => { field('host', { host: ip }); setDiscoveredHosts(null) }}
@@ -333,14 +333,14 @@ function SSHStep({ data, onChange, onNext }) {
           )}
         </div>
         <div>
-          <label className="label">Port</label>
+          <label className="label">{t('Port')}</label>
           <input className="input" placeholder="22" value={data.port || ''}
             onChange={e => onChange({ port: e.target.value })} />
         </div>
       </div>
 
       <div>
-        <label className="label">Username</label>
+        <label className="label">{t('Username')}</label>
         <input className={`input ${errors.username ? 'border-danger/60 focus:border-danger/80' : ''}`}
           placeholder="pvehive" value={data.username || ''}
           onChange={e => field('username', { username: e.target.value })} />
@@ -349,13 +349,13 @@ function SSHStep({ data, onChange, onNext }) {
 
       <div>
         <div className="flex items-center justify-between mb-1">
-          <label className="label mb-0">Authentication</label>
+          <label className="label mb-0">{t('Authentication')}</label>
           <SSHHowButton />
         </div>
         <div className="flex gap-2 mb-3">
           {[
-            ['key',      <><img src="/key.svg"    className="w-3.5 h-3.5 inline mr-1.5 align-middle" alt="" />SSH Key</>],
-            ['password', <><img src="/unlock.svg" className="w-3.5 h-3.5 inline mr-1.5 align-middle" alt="" />Password</>],
+            ['key',      <><img src="/key.svg"    className="w-3.5 h-3.5 inline mr-1.5 align-middle" alt="" />{t('SSH Key')}</>],
+            ['password', <><img src="/unlock.svg" className="w-3.5 h-3.5 inline mr-1.5 align-middle" alt="" />{t('Password')}</>],
           ].map(([m, label]) => (
             <button key={m} type="button" onClick={() => {
               setAuthMode(m)
@@ -380,10 +380,10 @@ function SSHStep({ data, onChange, onNext }) {
               : (
                 <div className="rounded-lg bg-base-800 border border-border px-3 py-2.5 text-xs space-y-1.5 text-muted font-sans">
                   <div className="font-mono text-white/70">cat ~/.ssh/pvehive</div>
-                  <div>Run this where you generated the key, then copy the entire output and paste it above.</div>
+                  <div>{t('Run this where you generated the key, then copy the entire output and paste it above.')}</div>
                   <div className="pt-1 border-t border-border space-y-1">
-                    <div className="text-warning/80">⚠ No passphrase — generate with <span className="font-mono">-N ""</span></div>
-                    <div className="text-warning/80">⚠ Private key only — not the <span className="font-mono">.pub</span> file</div>
+                    <div className="text-warning/80">{t('⚠ No passphrase — generate with')} <span className="font-mono">-N ""</span></div>
+                    <div className="text-warning/80">{tx('⚠ Private key only — not the {span} file', { span: <span className="font-mono">.pub</span> })}</div>
                   </div>
                 </div>
               )
@@ -392,7 +392,7 @@ function SSHStep({ data, onChange, onNext }) {
         ) : (
           <div>
             <input className={`input ${errors.auth ? 'border-danger/60' : ''}`}
-              type="password" placeholder="Password for the SSH user"
+              type="password" placeholder={t('Password for the SSH user')}
               value={data.password || ''}
               onChange={e => field('auth', { password: e.target.value, privateKey: undefined })} />
             {errors.auth && <p className="text-xs text-danger mt-1">{errors.auth}</p>}
@@ -402,16 +402,16 @@ function SSHStep({ data, onChange, onNext }) {
 
       {result && (
         <div className={`p-3 rounded-lg text-sm ${result.ok ? 'bg-success/10 text-success border border-success/20' : 'bg-danger/10 text-danger border border-danger/20'}`}>
-          <span className="flex items-center gap-2"><img src={result.ok ? '/check.svg' : '/cross.svg'} className="w-5 h-5 shrink-0" alt="" />{result.ok ? 'Connection successful' : result.error}</span>
+          <span className="flex items-center gap-2"><img src={result.ok ? '/check.svg' : '/cross.svg'} className="w-5 h-5 shrink-0" alt="" />{result.ok ? t('Connection successful') : result.error}</span>
         </div>
       )}
 
       <div className="flex gap-3 pt-2">
         <button className="btn-ghost" onClick={test} disabled={testing}>
-          {testing ? 'Testing...' : 'Test connection'}
+          {testing ? t('Testing...') : t('Test connection')}
         </button>
         <button className="btn-primary ml-auto" disabled={testing} onClick={proceed}>
-          {testing ? 'Testing...' : result?.ok ? 'Next →' : 'Test & continue →'}
+          {testing ? t('Testing...') : result?.ok ? t('Next →') : t('Test & continue →')}
         </button>
       </div>
     </div>
@@ -459,8 +459,8 @@ function LXCStep({ sshData, selected, onSelect, onNext, onBack }) {
   return (
     <div className="fade-up space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-white mb-1">Select LXC Containers</h2>
-        <p className="text-sm text-muted">Choose which containers to monitor for package and app updates.</p>
+        <h2 className="text-xl font-semibold text-white mb-1">{t('Select LXC Containers')}</h2>
+        <p className="text-sm text-muted">{t('Choose which containers to monitor for package and app updates.')}</p>
       </div>
 
       {loading && <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="shimmer h-14 rounded-lg bg-base-800 border border-border" />)}</div>}
@@ -469,40 +469,38 @@ function LXCStep({ sshData, selected, onSelect, onNext, onBack }) {
         <div className="space-y-2">
           <div className="p-3 rounded-lg bg-danger/10 text-danger border border-danger/20 text-sm">
             <div className="flex items-center justify-between mb-1">
-              <span className="font-medium flex items-center gap-1.5"><img src="/cross.svg" className="w-4 h-4 shrink-0" alt="" />Failed to list containers</span>
-              <button className="underline text-xs" onClick={load}>Retry</button>
+              <span className="font-medium flex items-center gap-1.5"><img src="/cross.svg" className="w-4 h-4 shrink-0" alt="" />{t('Failed to list containers')}</span>
+              <button className="underline text-xs" onClick={load}>{t('Retry')}</button>
             </div>
             <div className="font-mono text-xs text-danger/70 mt-1 break-all">{error}</div>
             {error.includes('sudo: command not found') && (
-              <div className="mt-2 p-2 rounded bg-warning/10 border border-warning/20 text-warning/90 text-[11px] font-sans">
-                💡 <strong>sudo is not installed on Proxmox.</strong> Run this first on your Proxmox host:
-                <div className="font-mono mt-1 text-white/70">apt install sudo -y</div>
+              <div className="mt-2 p-2 rounded bg-warning/10 border border-warning/20 text-warning/90 text-[11px] font-sans">{tx('💡 {strong} Run this first on your Proxmox host:', { strong: <strong>sudo is not installed on Proxmox.</strong> })}<div className="font-mono mt-1 text-white/70">apt install sudo -y</div>
               </div>
             )}
           </div>
           <div className="p-3 rounded-lg bg-base-800 border border-border text-xs text-muted space-y-1">
-            <div className="text-white text-xs font-medium mb-1">Checklist:</div>
-            <div>✓ Is <code className="text-white/70 font-mono">sudo</code> installed? Run: <code className="text-white/70 font-mono">apt install sudo -y</code></div>
-            <div>✓ Is the <code className="text-white/70 font-mono">pvehive</code> user created on the Proxmox host?</div>
-            <div>✓ Is <code className="text-white/70 font-mono">/etc/sudoers.d/pvehive</code> created with the right content?</div>
-            <div>✓ Did you set a password (<code className="text-white/70 font-mono">passwd pvehive</code>) or copy an SSH key?</div>
-            <div>✓ Can you SSH in manually? <code className="text-white/70 font-mono">ssh pvehive@{'{'}HOST{'}'}</code></div>
+            <div className="text-white text-xs font-medium mb-1">{t('Checklist:')}</div>
+            <div>{tx('✓ Is {code} installed? Run: {code2}', { code: <code className="text-white/70 font-mono">sudo</code>, code2: <code className="text-white/70 font-mono">apt install sudo -y</code> })}</div>
+            <div>{tx('✓ Is the {code} user created on the Proxmox host?', { code: <code className="text-white/70 font-mono">pvehive</code> })}</div>
+            <div>{tx('✓ Is {code} created with the right content?', { code: <code className="text-white/70 font-mono">/etc/sudoers.d/pvehive</code> })}</div>
+            <div>{tx('✓ Did you set a password ({code}) or copy an SSH key?', { code: <code className="text-white/70 font-mono">passwd pvehive</code> })}</div>
+            <div>{tx('✓ Can you SSH in manually? {code}', { code: <code className="text-white/70 font-mono">ssh pvehive@{'{'}HOST{'}'}</code> })}</div>
           </div>
         </div>
       )}
 
       {lxcList && (
         <div className="space-y-2">
-          {lxcList.length === 0 && <p className="text-muted text-sm text-center py-6">No LXC containers found</p>}
+          {lxcList.length === 0 && <p className="text-muted text-sm text-center py-6">{t('No LXC containers found')}</p>}
           {lxcList.length > 0 && (
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs text-muted">{selected.length} of {lxcList.length} selected</span>
+              <span className="text-xs text-muted">{t('{length} of {length2} selected', { length: selected.length, length2: lxcList.length })}</span>
               <div className="flex gap-2">
                 <button className="text-xs text-accent/70 hover:text-accent transition-colors"
-                  onClick={() => { onSelect(lxcList.map(l => l.vmid)); setWarnEmpty(false) }}>Select all</button>
+                  onClick={() => { onSelect(lxcList.map(l => l.vmid)); setWarnEmpty(false) }}>{t('Select all')}</button>
                 <span className="text-border">·</span>
                 <button className="text-xs text-accent/70 hover:text-accent transition-colors"
-                  onClick={() => onSelect([])}>Deselect all</button>
+                  onClick={() => onSelect([])}>{t('Deselect all')}</button>
               </div>
             </div>
           )}
@@ -530,13 +528,13 @@ function LXCStep({ sshData, selected, onSelect, onNext, onBack }) {
       )}
 
       {warnEmpty && (
-        <p className="text-sm text-danger">Please select at least one container to monitor.</p>
+        <p className="text-sm text-danger">{t('Please select at least one container to monitor.')}</p>
       )}
 
       <div className="flex gap-3 pt-2">
-        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <button className="btn-ghost" onClick={onBack}>{t('← Back')}</button>
         <button className="btn-primary ml-auto" onClick={handleNext}>
-          {selected.length > 0 ? `Next → (${selected.length} selected)` : 'Next →'}
+          {selected.length > 0 ? t('Next → ({count} selected)', { count: selected.length }) : t('Next →')}
         </button>
       </div>
     </div>
@@ -554,30 +552,30 @@ function ScheduleStep({ data, onChange, onNext, onBack }) {
   return (
     <div className="fade-up space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-white mb-1">Schedule & Notifications</h2>
-        <p className="text-sm text-muted">Configure when to check for updates and where to send alerts.</p>
+        <h2 className="text-xl font-semibold text-white mb-1">{t('Schedule & Notifications')}</h2>
+        <p className="text-sm text-muted">{t('Configure when to check for updates and where to send alerts.')}</p>
       </div>
 
       <div>
-        <label className="label">Check schedule</label>
+        <label className="label">{t('Check schedule')}</label>
         <div className="flex gap-3">
-          {times.map((t, i) => (
+          {times.map((time, i) => (
             <div key={i} className="flex-1">
-              <label className="text-xs text-muted mb-1 block">Check {i + 1}</label>
-              <TimeInput value={t} onChange={v => updateTime(i, v)} />
+              <label className="text-xs text-muted mb-1 block">{t('Check {number}', { number: i + 1 })}</label>
+              <TimeInput value={time} onChange={v => updateTime(i, v)} />
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted mt-2">Runs automatically twice a day.</p>
+        <p className="text-xs text-muted mt-2">{t('Runs automatically twice a day.')}</p>
       </div>
 
       <div>
-        <label className="label">Timezone</label>
+        <label className="label">{t('Timezone')}</label>
         <TimezoneSelect value={timezone} onChange={tz => onChange({ schedule: { times, timezone: tz || undefined } })} />
       </div>
 
       <div>
-        <label className="label">Notification Channels <span className="text-base-500 normal-case">(optional)</span></label>
+        <label className="label">{tx('Notification Channels {span}', { span: <span className="text-base-500 normal-case">{t('(optional)')}</span> })}</label>
         <NotificationChannels
           channels={data.notifications?.channels || []}
           onChange={channels => onChange({ notifications: { channels } })}
@@ -585,8 +583,8 @@ function ScheduleStep({ data, onChange, onNext, onBack }) {
       </div>
 
       <div className="flex gap-3 pt-2">
-        <button className="btn-ghost" onClick={onBack}>← Back</button>
-        <button className="btn-primary ml-auto" onClick={onNext}>Next →</button>
+        <button className="btn-ghost" onClick={onBack}>{t('← Back')}</button>
+        <button className="btn-primary ml-auto" onClick={onNext}>{t('Next →')}</button>
       </div>
     </div>
   )
@@ -603,21 +601,21 @@ function NameStep({ siteName, onChange, onSave, onBack, saving }) {
   return (
     <div className="fade-up space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-white mb-1">Name your site</h2>
-        <p className="text-sm text-muted">Give this Proxmox host a friendly name for the dashboard.</p>
+        <h2 className="text-xl font-semibold text-white mb-1">{t('Name your site')}</h2>
+        <p className="text-sm text-muted">{t('Give this Proxmox host a friendly name for the dashboard.')}</p>
       </div>
       <div>
-        <label className="label">Site name</label>
+        <label className="label">{t('Site name')}</label>
         <input className={`input ${error ? 'border-danger/60 focus:border-danger/80' : ''}`}
-          placeholder="e.g. Home Lab" value={siteName}
+          placeholder={t('e.g. Home Lab')} value={siteName}
           autoFocus
           onChange={e => { onChange(e.target.value); if (e.target.value.trim()) setError(false) }} />
-        {error && <p className="text-xs text-danger mt-1">Please enter a name for this site</p>}
+        {error && <p className="text-xs text-danger mt-1">{t('Please enter a name for this site')}</p>}
       </div>
       <div className="flex gap-3 pt-2">
-        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <button className="btn-ghost" onClick={onBack}>{t('← Back')}</button>
         <button className="btn-primary ml-auto" onClick={handleSave} disabled={saving}>
-          {saving ? 'Saving...' : '✓ Save and open dashboard'}
+          {saving ? t('Saving...') : t('✓ Save and open dashboard')}
         </button>
       </div>
     </div>
@@ -658,10 +656,10 @@ export default function Setup({ onComplete, onCancel, isAdding }) {
               <img src="/hive.svg" className="w-9 h-9" alt="Proxmox Hive" />
               <span className="font-semibold text-white text-lg tracking-tight">Proxmox Hive</span>
             </div>
-            {onCancel && <button onClick={onCancel} className="text-muted hover:text-white text-sm transition-colors">✕ Cancel</button>}
+            {onCancel && <button onClick={onCancel} className="text-muted hover:text-white text-sm transition-colors">{t('✕ Cancel')}</button>}
           </div>
           <div className="ml-12 mt-1">
-            <span className="text-muted text-sm">{isAdding ? 'Adding new site' : 'Setup'}</span>
+            <span className="text-muted text-sm">{isAdding ? t('Adding new site') : t('Setup')}</span>
           </div>
         </div>
         <StepIndicator step={step} />

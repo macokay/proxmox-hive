@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { updateNames, updateButtonLabel } from '../utils/updateSelection.js'
+import { t, tn } from '../i18n/index.js'
 
 export default function NodeCard({ node, onUpdate, updating }) {
   const hasUpdates = node?.updates > 0
@@ -41,18 +42,18 @@ export default function NodeCard({ node, onUpdate, updating }) {
             <img src="/proxmox.svg" className="w-8 h-8" alt="Proxmox" />
           </div>
           <div>
-            <div className="font-semibold text-white text-sm">Proxmox Node</div>
-            <div className="text-xs text-muted">Host OS packages</div>
+            <div className="font-semibold text-white text-sm">{t('Proxmox Node')}</div>
+            <div className="text-xs text-muted">{t('Host OS packages')}</div>
           </div>
         </div>
         <div className="text-right shrink-0">
           {hasUpdates ? (
             <div className="flex flex-col items-end gap-1">
               <span className="text-2xl font-semibold text-white tabular-nums">{node.updates}</span>
-              <span className="text-xs text-muted">update{node.updates !== 1 ? 's' : ''}</span>
+              <span className="text-xs text-muted">{tn(node.updates, 'update', 'updates', {  })}</span>
             </div>
           ) : (
-            <span className="text-xs px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/20">Up to date</span>
+            <span className="text-xs px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/20">{t('Up to date')}</span>
           )}
         </div>
       </div>
@@ -61,17 +62,17 @@ export default function NodeCard({ node, onUpdate, updating }) {
         <div className="mb-4 space-y-1">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] text-muted uppercase tracking-wider">
-              {selectionCount === allPkgNames.length ? 'All selected' : `${selectionCount} of ${allPkgNames.length} selected`}
+              {selectionCount === allPkgNames.length ? t('All selected') : t('{selected} of {total} selected', { selected: selectionCount, total: allPkgNames.length })}
             </span>
             <div className="flex gap-2">
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => { setSelectedPkgs(new Set(allPkgNames)); setConfirmFull(false) }}>All</button>
+                onClick={() => { setSelectedPkgs(new Set(allPkgNames)); setConfirmFull(false) }}>{t('All')}</button>
               <span className="text-[10px] text-border">·</span>
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                title="Exclude packages requiring full-upgrade" onClick={() => { setSelectedPkgs(null); setConfirmFull(false) }}>Standard</button>
+                title={t('Exclude packages requiring full-upgrade')} onClick={() => { setSelectedPkgs(null); setConfirmFull(false) }}>{t('Standard')}</button>
               <span className="text-[10px] text-border">·</span>
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => { setSelectedPkgs(new Set()); setConfirmFull(false) }}>None</button>
+                onClick={() => { setSelectedPkgs(new Set()); setConfirmFull(false) }}>{t('None')}</button>
             </div>
           </div>
           {node.packages.slice(0, expanded ? undefined : SHOW_COUNT).map((pkg, i) => (
@@ -83,7 +84,7 @@ export default function NodeCard({ node, onUpdate, updating }) {
                 effectiveSelected.has(pkg.name) ? 'bg-accent border-accent text-white' : 'border-base-500'
               }`}>{effectiveSelected.has(pkg.name) && '✓'}</div>
               <span className="font-mono text-white/80 flex-1 text-left min-w-0 truncate" title={pkg.name}>{pkg.name}</span>
-              {pkg.keptBack && <span className="text-[9px] px-1 py-0.5 rounded border bg-warning/10 text-warning border-warning/20 shrink-0">held back</span>}
+              {pkg.keptBack && <span className="text-[9px] px-1 py-0.5 rounded border bg-warning/10 text-warning border-warning/20 shrink-0">{t('held back')}</span>}
               <span className="text-muted shrink-0 max-w-[100px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
             </button>
           ))}
@@ -91,7 +92,7 @@ export default function NodeCard({ node, onUpdate, updating }) {
           {hiddenCount > 0 && (
             <button onClick={() => setExpanded(v => !v)}
               className="w-full text-[11px] text-accent/70 hover:text-accent py-1.5 px-2.5 rounded-md border border-dashed border-border/40 hover:border-accent/30 transition-all text-center">
-              {expanded ? '↑ Show less' : `↓ Show ${hiddenCount} more`}
+              {expanded ? t('↑ Show less') : t('↓ Show {count} more', { count: hiddenCount })}
             </button>
           )}
         </div>
@@ -99,10 +100,10 @@ export default function NodeCard({ node, onUpdate, updating }) {
 
       {confirmFull && (
         <div className="mb-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2.5">
-          <p className="text-xs text-warning/90 mb-2">Selected packages may require full-upgrade, which can install or remove packages. Continue?</p>
+          <p className="text-xs text-warning/90 mb-2">{t('Selected packages may require full-upgrade, which can install or remove packages. Continue?')}</p>
           <div className="flex gap-2">
-            <button className="text-xs text-warning" onClick={handleUpdate}>Yes, run full-upgrade</button>
-            <button className="text-xs text-muted" onClick={() => setConfirmFull(false)}>Cancel</button>
+            <button className="text-xs text-warning" onClick={handleUpdate}>{t('Yes, run full-upgrade')}</button>
+            <button className="text-xs text-muted" onClick={() => setConfirmFull(false)}>{t('Cancel')}</button>
           </div>
         </div>
       )}
@@ -110,7 +111,7 @@ export default function NodeCard({ node, onUpdate, updating }) {
         <button className="btn-primary w-full justify-center" onClick={handleUpdate}
           disabled={updating || selectionCount === 0 || confirmFull}>
           {updating
-            ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />Updating...</>
+            ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />{t('Updating...')}</>
             : updateButtonLabel(selectionCount, allPkgNames.length)
           }
         </button>

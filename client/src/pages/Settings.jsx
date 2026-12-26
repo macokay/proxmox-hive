@@ -3,6 +3,7 @@ import Setup from './Setup.jsx'
 import { SSHHowButton } from '../components/SSHHowModal.jsx'
 import { useWebSocket } from '../hooks/useWebSocket.js'
 import AuthSettings from '../components/AuthSettings.jsx'
+import { t, tx, tn, msg, LANGUAGES, getLanguage, setLanguage } from '../i18n/index.js'
 
 export const CHANNEL_TYPES = [
   { value: 'discord', label: 'Discord',         placeholder: 'https://discord.com/api/webhooks/...' },
@@ -14,20 +15,20 @@ export const CHANNEL_TYPES = [
 ]
 
 export const ALERT_TYPES = [
-  { key: 'onUpdatesFound',    label: 'Updates found',       description: 'When new updates are detected' },
-  { key: 'onUpdateSuccess',   label: 'Update succeeded',    description: 'When an update completes successfully' },
-  { key: 'onUpdateFailed',    label: 'Update failed',       description: 'When an update errors out' },
-  { key: 'onCheckFailed',     label: 'Check failed',        description: 'When the update check itself errors' },
-  { key: 'onNoUpdates',       label: 'All up to date',      description: 'When check finds nothing to update' },
+  { key: 'onUpdatesFound',    label: msg('Updates found'),       description: msg('When new updates are detected') },
+  { key: 'onUpdateSuccess',   label: msg('Update succeeded'),    description: msg('When an update completes successfully') },
+  { key: 'onUpdateFailed',    label: msg('Update failed'),       description: msg('When an update errors out') },
+  { key: 'onCheckFailed',     label: msg('Check failed'),        description: msg('When the update check itself errors') },
+  { key: 'onNoUpdates',       label: msg('All up to date'),      description: msg('When check finds nothing to update') },
 ]
 
 const TIMEZONES = [
   ['UTC', ['UTC']],
-  ['Europe', ['Europe/London','Europe/Dublin','Europe/Lisbon','Europe/Paris','Europe/Berlin','Europe/Rome','Europe/Madrid','Europe/Amsterdam','Europe/Brussels','Europe/Vienna','Europe/Zurich','Europe/Warsaw','Europe/Prague','Europe/Budapest','Europe/Stockholm','Europe/Oslo','Europe/Copenhagen','Europe/Helsinki','Europe/Tallinn','Europe/Riga','Europe/Vilnius','Europe/Athens','Europe/Bucharest','Europe/Sofia','Europe/Istanbul','Europe/Kyiv','Europe/Moscow']],
-  ['Americas', ['America/New_York','America/Detroit','America/Toronto','America/Chicago','America/Winnipeg','America/Denver','America/Phoenix','America/Los_Angeles','America/Vancouver','America/Anchorage','America/Halifax','America/St_Johns','America/Sao_Paulo','America/Argentina/Buenos_Aires','America/Santiago','America/Bogota','America/Lima','America/Mexico_City','America/Caracas','America/Panama','Pacific/Honolulu']],
-  ['Asia & Middle East', ['Asia/Dubai','Asia/Riyadh','Asia/Tehran','Asia/Karachi','Asia/Kolkata','Asia/Colombo','Asia/Dhaka','Asia/Kathmandu','Asia/Rangoon','Asia/Bangkok','Asia/Ho_Chi_Minh','Asia/Jakarta','Asia/Singapore','Asia/Kuala_Lumpur','Asia/Hong_Kong','Asia/Shanghai','Asia/Taipei','Asia/Seoul','Asia/Tokyo']],
-  ['Africa & Middle East', ['Africa/Casablanca','Africa/Lagos','Africa/Cairo','Africa/Nairobi','Africa/Johannesburg','Africa/Harare']],
-  ['Pacific', ['Australia/Perth','Australia/Darwin','Australia/Adelaide','Australia/Brisbane','Australia/Sydney','Australia/Melbourne','Pacific/Auckland','Pacific/Fiji']],
+  [msg('Europe'), ['Europe/London','Europe/Dublin','Europe/Lisbon','Europe/Paris','Europe/Berlin','Europe/Rome','Europe/Madrid','Europe/Amsterdam','Europe/Brussels','Europe/Vienna','Europe/Zurich','Europe/Warsaw','Europe/Prague','Europe/Budapest','Europe/Stockholm','Europe/Oslo','Europe/Copenhagen','Europe/Helsinki','Europe/Tallinn','Europe/Riga','Europe/Vilnius','Europe/Athens','Europe/Bucharest','Europe/Sofia','Europe/Istanbul','Europe/Kyiv','Europe/Moscow']],
+  [msg('Americas'), ['America/New_York','America/Detroit','America/Toronto','America/Chicago','America/Winnipeg','America/Denver','America/Phoenix','America/Los_Angeles','America/Vancouver','America/Anchorage','America/Halifax','America/St_Johns','America/Sao_Paulo','America/Argentina/Buenos_Aires','America/Santiago','America/Bogota','America/Lima','America/Mexico_City','America/Caracas','America/Panama','Pacific/Honolulu']],
+  [msg('Asia & Middle East'), ['Asia/Dubai','Asia/Riyadh','Asia/Tehran','Asia/Karachi','Asia/Kolkata','Asia/Colombo','Asia/Dhaka','Asia/Kathmandu','Asia/Rangoon','Asia/Bangkok','Asia/Ho_Chi_Minh','Asia/Jakarta','Asia/Singapore','Asia/Kuala_Lumpur','Asia/Hong_Kong','Asia/Shanghai','Asia/Taipei','Asia/Seoul','Asia/Tokyo']],
+  [msg('Africa & Middle East'), ['Africa/Casablanca','Africa/Lagos','Africa/Cairo','Africa/Nairobi','Africa/Johannesburg','Africa/Harare']],
+  [msg('Pacific'), ['Australia/Perth','Australia/Darwin','Australia/Adelaide','Australia/Brisbane','Australia/Sydney','Australia/Melbourne','Pacific/Auckland','Pacific/Fiji']],
 ]
 
 function tzOffset(tz) {
@@ -45,9 +46,9 @@ function tzOffset(tz) {
 export function TimezoneSelect({ value, onChange }) {
   return (
     <select className="input" value={value || ''} onChange={e => onChange(e.target.value || undefined)}>
-      <option value="">UTC+00:00 — UTC (default)</option>
+      <option value="">{t('UTC+00:00 — UTC (default)')}</option>
       {TIMEZONES.map(([region, zones]) => (
-        <optgroup key={region} label={region}>
+        <optgroup key={region} label={t(region)}>
           {zones.map(z => {
             const city = z.replace(/.*\//, '').replace(/_/g, ' ')
             const offset = tzOffset(z)
@@ -121,21 +122,21 @@ export function NotificationChannels({ channels, onChange }) {
   function remove(id) { onChange(channels.filter(c => c.id !== id)) }
 
   async function test(channel) {
-    setTesting(t => ({ ...t, [channel.id]: true }))
+    setTesting(state => ({ ...state, [channel.id]: true }))
     try {
       const r = await fetch('/api/test-notification', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(channel)
       })
       const result = await r.json()
-      setTestResults(t => ({ ...t, [channel.id]: result }))
-    } catch { setTestResults(t => ({ ...t, [channel.id]: { ok: false, error: 'Error' } })) }
-    setTesting(t => ({ ...t, [channel.id]: false }))
+      setTestResults(state => ({ ...state, [channel.id]: result }))
+    } catch { setTestResults(state => ({ ...state, [channel.id]: { ok: false, error: t('Error') } })) }
+    setTesting(state => ({ ...state, [channel.id]: false }))
   }
 
   return (
     <div className="space-y-4">
-      {channels.length === 0 && <p className="text-muted text-sm text-center py-3">No notification channels.</p>}
+      {channels.length === 0 && <p className="text-muted text-sm text-center py-3">{t('No notification channels.')}</p>}
       {channels.map(ch => {
         const typeDef = CHANNEL_TYPES.find(t => t.value === ch.type) || CHANNEL_TYPES[0]
         const alerts = ch.alerts || {}
@@ -147,7 +148,7 @@ export function NotificationChannels({ channels, onChange }) {
                 <span className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow transition-transform ${ch.enabled ? 'translate-x-4' : ''}`} />
               </button>
               <input className="flex-1 bg-transparent text-white text-sm font-medium focus:outline-none"
-                value={ch.name} onChange={e => update(ch.id, { name: e.target.value })} placeholder="Channel name" />
+                value={ch.name} onChange={e => update(ch.id, { name: e.target.value })} placeholder={t('Channel name')} />
               <select value={ch.type} onChange={e => update(ch.id, { type: e.target.value })}
                 className="bg-base-700 border border-border rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-accent/60">
                 {CHANNEL_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -159,16 +160,16 @@ export function NotificationChannels({ channels, onChange }) {
                 <input className="input flex-1 text-xs" placeholder={typeDef.placeholder}
                   value={ch.url} onChange={e => update(ch.id, { url: e.target.value })} />
                 <button className="btn-ghost text-xs shrink-0" onClick={() => test(ch)} disabled={!ch.url || testing[ch.id]}>
-                  {testing[ch.id] ? '...' : 'Test'}
+                  {testing[ch.id] ? '...' : t('Test')}
                 </button>
               </div>
               {testResults[ch.id] && (
                 <p className={`text-xs ${testResults[ch.id].ok ? 'text-success' : 'text-danger'}`}>
-                  <span className="flex items-center gap-1.5"><img src={testResults[ch.id].ok ? '/check.svg' : '/cross.svg'} className="w-4 h-4 shrink-0" alt="" />{testResults[ch.id].ok ? 'Message sent' : testResults[ch.id].error}</span>
+                  <span className="flex items-center gap-1.5"><img src={testResults[ch.id].ok ? '/check.svg' : '/cross.svg'} className="w-4 h-4 shrink-0" alt="" />{testResults[ch.id].ok ? t('Message sent') : testResults[ch.id].error}</span>
                 </p>
               )}
               <div>
-                <div className="text-[10px] text-muted uppercase tracking-wider mb-2">Alert types</div>
+                <div className="text-[10px] text-muted uppercase tracking-wider mb-2">{t('Alert types')}</div>
                 <div className="grid grid-cols-1 gap-1.5">
                   {ALERT_TYPES.map(a => (
                     <label key={a.key} className="flex items-center gap-2.5 cursor-pointer group">
@@ -179,8 +180,8 @@ export function NotificationChannels({ channels, onChange }) {
                         {alerts[a.key] && '✓'}
                       </div>
                       <div>
-                        <span className="text-xs text-white">{a.label}</span>
-                        <span className="text-[10px] text-muted ml-1.5">{a.description}</span>
+                        <span className="text-xs text-white">{t(a.label)}</span>
+                        <span className="text-[10px] text-muted ml-1.5">{t(a.description)}</span>
                       </div>
                     </label>
                   ))}
@@ -190,7 +191,7 @@ export function NotificationChannels({ channels, onChange }) {
           </div>
         )
       })}
-      <button onClick={add} className="btn-ghost w-full justify-center text-xs border-dashed">+ Add channel</button>
+      <button onClick={add} className="btn-ghost w-full justify-center text-xs border-dashed">{t('+ Add channel')}</button>
     </div>
   )
 }
@@ -207,7 +208,7 @@ function GroupEditor({ groups, lxcList, vmList, onChange }) {
   }
 
   const allTargets = [
-    { id: 'node', icon: 'proxmox', name: 'Node' },
+    { id: 'node', icon: 'proxmox', name: t('Node') },
     ...lxcList.map(l => ({ id: l.vmid, icon: 'lxc', name: l.name })),
     ...vmList.map(v => ({ id: v.vmid, icon: 'vm', name: `${v.name} (VM)` })),
     { id: 'hive', icon: 'hive', name: 'Proxmox Hive' },
@@ -215,7 +216,7 @@ function GroupEditor({ groups, lxcList, vmList, onChange }) {
 
   return (
     <div className="space-y-4">
-      {groups.length === 0 && <p className="text-muted text-sm text-center py-3">No auto-update groups.</p>}
+      {groups.length === 0 && <p className="text-muted text-sm text-center py-3">{t('No auto-update groups.')}</p>}
       {groups.map(group => (
         <div key={group.id} className="rounded-lg border border-border bg-base-800 overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
@@ -229,7 +230,7 @@ function GroupEditor({ groups, lxcList, vmList, onChange }) {
             <button onClick={() => remove(group.id)} className="text-muted hover:text-danger text-sm px-1 transition-colors">✕</button>
           </div>
           <div className="p-3">
-            <div className="text-[10px] text-muted uppercase tracking-wider mb-2">Targets</div>
+            <div className="text-[10px] text-muted uppercase tracking-wider mb-2">{t('Targets')}</div>
             <div className="flex flex-wrap gap-2">
               {allTargets.map(t => (
                 <button key={t.id} onClick={() => toggleTarget(group, t.id)}
@@ -244,11 +245,9 @@ function GroupEditor({ groups, lxcList, vmList, onChange }) {
           </div>
         </div>
       ))}
-      <button onClick={add} className="btn-ghost w-full justify-center text-xs border-dashed">+ Add group</button>
+      <button onClick={add} className="btn-ghost w-full justify-center text-xs border-dashed">{t('+ Add group')}</button>
       {groups.length > 0 && (
-        <div className="p-3 rounded-lg bg-warning/5 border border-warning/20 text-xs text-warning/80">
-          ⚠ Runs <strong>apt-get dist-upgrade</strong> automatically. Ensure backups exist.
-        </div>
+        <div className="p-3 rounded-lg bg-warning/5 border border-warning/20 text-xs text-warning/80">{tx('⚠ Runs {strong} automatically. Ensure backups exist.', { strong: <strong>apt-get dist-upgrade</strong> })}</div>
       )}
     </div>
   )
@@ -269,28 +268,28 @@ function ContainerList({ items, selectedSet, onToggle, onRetry, loading, error, 
               <img src="/cross.svg" className="w-4 h-4 shrink-0 mt-0.5" alt="" />
               <span>
                 {/handshake|timed out/i.test(error)
-                  ? 'SSH handshake timed out — the host is reachable but not responding to SSH. Check that the IP and port are correct, that SSH is running on the host, and that no firewall is blocking port 22. Then test the connection above.'
+                  ? t('SSH handshake timed out — the host is reachable but not responding to SSH. Check that the IP and port are correct, that SSH is running on the host, and that no firewall is blocking port 22. Then test the connection above.')
                   : error}
               </span>
             </span>
-            <button className="underline text-xs shrink-0" onClick={onRetry}>Retry</button>
+            <button className="underline text-xs shrink-0" onClick={onRetry}>{t('Retry')}</button>
           </div>
         </div>
       )}
       {!loading && !error && items.length > 0 && (
         <div className="flex items-center justify-between mb-1">
-          <span className="text-xs text-muted">{selectedSet.size} of {items.length} selected</span>
+          <span className="text-xs text-muted">{t('{size} of {length} selected', { size: selectedSet.size, length: items.length })}</span>
           <div className="flex gap-3">
             <button className="text-xs text-accent/70 hover:text-accent transition-colors"
-              onClick={() => items.forEach(i => !selectedSet.has(i.vmid) && onToggle(i.vmid))} disabled={allSelected}>Select all</button>
+              onClick={() => items.forEach(i => !selectedSet.has(i.vmid) && onToggle(i.vmid))} disabled={allSelected}>{t('Select all')}</button>
             <span className="text-border">·</span>
             <button className="text-xs text-accent/70 hover:text-accent transition-colors"
-              onClick={() => items.filter(i => selectedSet.has(i.vmid)).forEach(i => onToggle(i.vmid))} disabled={selectedSet.size === 0}>Deselect all</button>
+              onClick={() => items.filter(i => selectedSet.has(i.vmid)).forEach(i => onToggle(i.vmid))} disabled={selectedSet.size === 0}>{t('Deselect all')}</button>
           </div>
         </div>
       )}
       {!loading && !error && items.length === 0 && (
-        <div className="text-center py-3"><p className="text-muted text-sm">No {type === 'vm' ? 'VMs' : 'containers'} found.</p><button className="text-xs text-accent underline mt-1" onClick={onRetry}>Retry</button></div>
+        <div className="text-center py-3"><p className="text-muted text-sm">{t('No {kind} found.', { kind: type === 'vm' ? t('VMs') : t('containers') })}</p><button className="text-xs text-accent underline mt-1" onClick={onRetry}>{t('Retry')}</button></div>
       )}
       <div className="space-y-2">
         {items.map(item => {
@@ -330,13 +329,13 @@ function SnapshotSettings({ siteId, guests, selected, onChange, keepDays, onKeep
     return () => { current = false }
   }, [siteId, query])
 
-  if (!guests.length) return <p className="text-muted text-sm text-center py-3">Tick containers or VMs above first.</p>
+  if (!guests.length) return <p className="text-muted text-sm text-center py-3">{t('Tick containers or VMs above first.')}</p>
 
   const toggle = vmid => onChange(selected.includes(vmid) ? selected.filter(v => v !== vmid) : [...selected, vmid])
 
   return (
     <div className="space-y-2">
-      {error && <p className="text-xs text-danger/80">Could not ask Proxmox which guests support snapshots: {error}</p>}
+      {error && <p className="text-xs text-danger/80">{t('Could not ask Proxmox which guests support snapshots: {error}', { error: error })}</p>}
       {guests.map(g => {
         const on = selected.includes(g.vmid)
         const supported = support[g.vmid]
@@ -348,8 +347,7 @@ function SnapshotSettings({ siteId, guests, selected, onChange, keepDays, onKeep
             <span className="flex-1 min-w-0">
               <span className="block font-medium text-sm">{g.name}</span>
               {supported === false && (
-                <span className={`block text-xs mt-0.5 ${on ? 'text-danger' : 'text-muted'}`}>
-                  Not possible: a folder or device from the host is mounted, or its storage has no snapshots.{on && ' Updates will not start until you untick it.'}
+                <span className={`block text-xs mt-0.5 ${on ? 'text-danger' : 'text-muted'}`}>{t('Not possible: a folder or device from the host is mounted, or its storage has no snapshots.')}{on && ` ${t('Updates will not start until you untick it.')}`}
                 </span>
               )}
             </span>
@@ -358,10 +356,10 @@ function SnapshotSettings({ siteId, guests, selected, onChange, keepDays, onKeep
         )
       })}
       <label className="flex items-center justify-between gap-3 pt-2 text-sm text-white">
-        Keep snapshots for
+        {t('Keep snapshots for')}
         <select value={keepDays} onChange={e => onKeepDays(Number(e.target.value))}
           className="bg-base-700 border border-border rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-accent/60">
-          {[...new Set([1, 3, 7, 14, 30, keepDays])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d} day{d !== 1 ? 's' : ''}</option>)}
+          {[...new Set([1, 3, 7, 14, 30, keepDays])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{tn(d, '{d} day', '{d} days', { d: d })}</option>)}
         </select>
       </label>
     </div>
@@ -394,7 +392,7 @@ function OffboardModal({ site, onClose }) {
       setResult(d)
       setStatus(d.ok ? 'success' : 'fallback')
     } catch {
-      setResult({ fallback: true, error: 'Network error', username })
+      setResult({ fallback: true, error: t('Network error'), username })
       setStatus('fallback')
     }
   }
@@ -405,18 +403,16 @@ function OffboardModal({ site, onClose }) {
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="slide-up w-full max-w-md card border-danger/30">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h3 className="text-white font-semibold text-sm">Off-board Proxmox user</h3>
+          <h3 className="text-white font-semibold text-sm">{t('Off-board Proxmox user')}</h3>
           <button onClick={onClose} className="text-muted hover:text-white text-sm transition-colors">✕</button>
         </div>
 
         <div className="p-5 space-y-4">
           {status === 'idle' && (
             <>
-              <p className="text-sm text-muted">
-                This will remove the <span className="font-mono text-white">{username}</span> user and its sudoers rule from <span className="text-white">{site.ssh?.host}</span> via SSH.
-              </p>
+              <p className="text-sm text-muted">{tx('This will remove the {span} user and its sudoers rule from {span2} via SSH.', { span: <span className="font-mono text-white">{username}</span>, span2: <span className="text-white">{site.ssh?.host}</span> })}</p>
               <div className="p-3 rounded-lg bg-warning/5 border border-warning/20 text-xs text-warning/80 space-y-1">
-                <div>⚠ The SSH connection will be used to run the cleanup — the session may drop after the user is deleted.</div>
+                <div>{t('⚠ The SSH connection will be used to run the cleanup — the session may drop after the user is deleted.')}</div>
               </div>
             </>
           )}
@@ -424,7 +420,7 @@ function OffboardModal({ site, onClose }) {
           {status === 'running' && (
             <div className="flex items-center gap-3 py-4 justify-center">
               <span className="pulse-dot w-2 h-2 rounded-full bg-accent block" />
-              <span className="text-sm text-muted">Connecting and running cleanup...</span>
+              <span className="text-sm text-muted">{t('Connecting and running cleanup...')}</span>
             </div>
           )}
 
@@ -435,27 +431,27 @@ function OffboardModal({ site, onClose }) {
                 <div className="text-sm space-y-1">
                   {result.isRoot ? (
                     <>
-                      <div className="font-medium">Root user cleaned up.</div>
+                      <div className="font-medium">{t('Root user cleaned up.')}</div>
                       <div className="text-success/70 text-xs space-y-0.5">
-                        {result.hasKey && <div>• SSH key pair removed from /root/.ssh/</div>}
-                        {result.hasKey && <div>• Public key removed from authorized_keys</div>}
-                        <div>• sudo left installed (intentional)</div>
+                        {result.hasKey && <div>{t('• SSH key pair removed from /root/.ssh/')}</div>}
+                        {result.hasKey && <div>{t('• Public key removed from authorized_keys')}</div>}
+                        <div>{t('• sudo left installed (intentional)')}</div>
                       </div>
                     </>
                   ) : (
                     <>
-                      <div className="font-medium">User &quot;{username}&quot; fully removed.</div>
+                      <div className="font-medium">{t('User "{username}" fully removed.', { username: username })}</div>
                       <div className="text-success/70 text-xs space-y-0.5">
-                        <div>• User account and home directory deleted</div>
-                        <div>• /etc/sudoers.d/{username} removed</div>
-                        {result.hasKey && <div>• SSH key pair removed from /root/.ssh/</div>}
-                        <div>• sudo left installed (intentional)</div>
+                        <div>{t('• User account and home directory deleted')}</div>
+                        <div>{t('• /etc/sudoers.d/{username} removed', { username: username })}</div>
+                        {result.hasKey && <div>{t('• SSH key pair removed from /root/.ssh/')}</div>}
+                        <div>{t('• sudo left installed (intentional)')}</div>
                       </div>
                     </>
                   )}
                 </div>
               </div>
-              <p className="text-xs text-muted">You can now delete this site from Proxmox Hive.</p>
+              <p className="text-xs text-muted">{t('You can now delete this site from Proxmox Hive.')}</p>
             </div>
           )}
 
@@ -463,13 +459,13 @@ function OffboardModal({ site, onClose }) {
             <div className="space-y-4">
               <div className="flex items-start gap-2 text-danger/80 text-sm">
                 <img src="/cross.svg" className="w-5 h-5 shrink-0 mt-0.5" alt="" />
-                <span>Automatic cleanup failed{result?.error ? `: ${result.error}` : ''}. Run these commands on your Proxmox host (Web UI → Node → Shell):</span>
+                <span>{t('Automatic cleanup failed')}{result?.error ? `: ${result.error}` : ''}. {t('Run these commands on your Proxmox host (Web UI → Node → Shell):')}</span>
               </div>
               <div className="space-y-2">
-                <div className="text-[10px] text-muted uppercase tracking-wider mb-1">Proxmox host — as root</div>
+                <div className="text-[10px] text-muted uppercase tracking-wider mb-1">{t('Proxmox host — as root')}</div>
                 {result?.isRoot ? (
                   <>
-                    <p className="text-xs text-muted">Remove the generated key from authorized_keys, then delete the key files:</p>
+                    <p className="text-xs text-muted">{t('Remove the generated key from authorized_keys, then delete the key files:')}</p>
                     <CopyLine>{`PUBKEY=$(cat /root/.ssh/pvehive.pub); grep -vF "$PUBKEY" /root/.ssh/authorized_keys > /tmp/_ak && mv /tmp/_ak /root/.ssh/authorized_keys`}</CopyLine>
                     <CopyLine>rm -f /root/.ssh/pvehive /root/.ssh/pvehive.pub</CopyLine>
                   </>
@@ -481,18 +477,18 @@ function OffboardModal({ site, onClose }) {
                   </>
                 )}
               </div>
-              <p className="text-xs text-muted italic">Note: sudo itself is intentionally left installed — removing it could break other things.</p>
+              <p className="text-xs text-muted italic">{t('Note: sudo itself is intentionally left installed — removing it could break other things.')}</p>
             </div>
           )}
         </div>
 
         <div className="px-5 py-4 border-t border-border flex justify-end gap-2">
           <button className="btn-ghost text-xs" onClick={onClose}>
-            {status === 'success' ? 'Close' : 'Cancel'}
+            {status === 'success' ? t('Close') : t('Cancel')}
           </button>
           {status === 'idle' && (
             <button className="btn-danger text-xs" onClick={run}>
-              Off-board user
+              {t('Off-board user')}
             </button>
           )}
         </div>
@@ -571,7 +567,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
     try {
       const r = await fetch(`/api/sites/${site.id}/fix-sudo`, { method: 'POST' })
       setSudoResult(await r.json())
-    } catch { setSudoResult({ ok: false, error: 'Request failed' }) }
+    } catch { setSudoResult({ ok: false, error: t('Request failed') }) }
     setFixingSudo(false)
   }
 
@@ -582,7 +578,7 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       const d = await r.json()
       setSSHResult(d)
       if (d.ok) { fetchLXC(); fetchVMs() }
-    } catch { setSSHResult({ ok: false, error: 'Connection error' }) }
+    } catch { setSSHResult({ ok: false, error: t('Connection error') }) }
     setTestingSSH(false)
   }
 
@@ -630,43 +626,43 @@ function SiteSettings({ site, onSaved, onDeleted }) {
     <div className="space-y-5">
       {showOffboard && <OffboardModal site={site} onClose={() => setShowOffboard(false)} />}
       {/* Site name */}
-      <Section title="Site">
-        <div><label className="label">Name</label>
+      <Section title={t('Site')}>
+        <div><label className="label">{t('Name')}</label>
           <input className="input" value={config.name || ''} onChange={e => update('name', e.target.value)} /></div>
       </Section>
 
       {/* SSH */}
-      <Section title="SSH Connection">
+      <Section title={t('SSH Connection')}>
         <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2"><label className="label">Host / IP</label><input className="input" value={config.ssh?.host || ''} onChange={e => update('ssh.host', e.target.value)} /></div>
-          <div><label className="label">Port</label><input className="input" value={config.ssh?.port || '22'} onChange={e => update('ssh.port', e.target.value)} /></div>
+          <div className="col-span-2"><label className="label">{t('Host / IP')}</label><input className="input" value={config.ssh?.host || ''} onChange={e => update('ssh.host', e.target.value)} /></div>
+          <div><label className="label">{t('Port')}</label><input className="input" value={config.ssh?.port || '22'} onChange={e => update('ssh.port', e.target.value)} /></div>
         </div>
-        <div><label className="label">Username</label><input className="input" placeholder="root or pvehive" value={config.ssh?.username || ''} onChange={e => update('ssh.username', e.target.value)} /></div>
+        <div><label className="label">{t('Username')}</label><input className="input" placeholder={t('root or pvehive')} value={config.ssh?.username || ''} onChange={e => update('ssh.username', e.target.value)} /></div>
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="label mb-0">SSH Private Key <span className="text-base-500 normal-case">(leave empty to keep)</span></label>
+            <label className="label mb-0">{tx('SSH Private Key {span}', { span: <span className="text-base-500 normal-case">{t('(leave empty to keep)')}</span> })}</label>
             <SSHHowButton />
           </div>
           <textarea className="input font-mono text-xs h-20 resize-none" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
             value={config.ssh?.privateKey === '[set]' ? '' : (config.ssh?.privateKey || '')}
             onChange={e => update('ssh.privateKey', e.target.value)} />
-          {config.ssh?.privateKey === '[set]' && <p className="text-xs text-success mt-1">✓ Key configured</p>}
+          {config.ssh?.privateKey === '[set]' && <p className="text-xs text-success mt-1">{t('✓ Key configured')}</p>}
         </div>
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="label mb-0">Password <span className="text-base-500 normal-case">(alternative to key)</span></label>
+            <label className="label mb-0">{tx('Password {span}', { span: <span className="text-base-500 normal-case">{t('(alternative to key)')}</span> })}</label>
             <SSHHowButton />
           </div>
-          <input className="input" type="password" placeholder="Leave empty to keep existing" onChange={e => update('ssh.password', e.target.value)} />
+          <input className="input" type="password" placeholder={t('Leave empty to keep existing')} onChange={e => update('ssh.password', e.target.value)} />
         </div>
         <div className="flex items-center gap-3">
-          <button className="btn-ghost text-xs" onClick={testSSH} disabled={testingSSH}>{testingSSH ? 'Testing...' : 'Test connection'}</button>
-          {sshResult && <span className={`text-xs flex items-center gap-1.5 ${sshResult.ok ? 'text-success' : 'text-danger'}`}><img src={sshResult.ok ? '/check.svg' : '/cross.svg'} className="w-4 h-4 shrink-0" alt="" />{sshResult.ok ? 'Connected' : sshResult.error}</span>}
+          <button className="btn-ghost text-xs" onClick={testSSH} disabled={testingSSH}>{testingSSH ? t('Testing...') : t('Test connection')}</button>
+          {sshResult && <span className={`text-xs flex items-center gap-1.5 ${sshResult.ok ? 'text-success' : 'text-danger'}`}><img src={sshResult.ok ? '/check.svg' : '/cross.svg'} className="w-4 h-4 shrink-0" alt="" />{sshResult.ok ? t('Connected') : sshResult.error}</span>}
         </div>
       </Section>
 
       {/* LXC */}
-      <Section title="Monitored LXC Containers" description="Which containers are scanned for package and app updates.">
+      <Section title={t('Monitored LXC Containers')} description={t('Which containers are scanned for package and app updates.')}>
         <ContainerList
           items={lxcList}
           selectedSet={lxcMonitoredSet}
@@ -680,14 +676,14 @@ function SiteSettings({ site, onSaved, onDeleted }) {
           <Toggle
             value={!!config.autoMonitorLXC}
             onChange={v => update('autoMonitorLXC', v)}
-            label="Monitor new containers automatically"
-            description="Containers created after you turn this on are added at the next check. Untick one to leave it out."
+            label={t('Monitor new containers automatically')}
+            description={t('Containers created after you turn this on are added at the next check. Untick one to leave it out.')}
           />
         </div>
       </Section>
 
       {/* VMs */}
-      <Section title="Monitored VMs" description="QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Untick one to leave it out of update checks.">
+      <Section title={t('Monitored VMs')} description={t('QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Untick one to leave it out of update checks.')}>
         <ContainerList
           items={vmList}
           selectedSet={vmMonitoredSet}
@@ -699,21 +695,19 @@ function SiteSettings({ site, onSaved, onDeleted }) {
         />
         {vmError && /sudo|terminal|password/i.test(vmError) && (
           <div className="mt-3 space-y-2">
-            <p className="text-xs text-warning/90">Sudo permissions missing. Run on Proxmox host as root:</p>
+            <p className="text-xs text-warning/90">{t('Sudo permissions missing. Run on Proxmox host as root:')}</p>
             <div className="font-mono text-[10px] text-white/70 bg-base-800 rounded px-3 py-2 break-all select-all leading-relaxed">
               {`printf 'Defaults:${config.ssh?.username || 'pvehive'} !requiretty\\n${config.ssh?.username || 'pvehive'} ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/${config.ssh?.username || 'pvehive'} && chmod 440 /etc/sudoers.d/${config.ssh?.username || 'pvehive'}`}
             </div>
           </div>
         )}
         {!vmLoading && !vmError && vmList.length > 0 && (
-          <p className="text-xs text-muted mt-2">
-            VMs need <span className="font-mono text-white/70">qemu-guest-agent</span> installed and VM Options → QEMU Guest Agent enabled.
-          </p>
+          <p className="text-xs text-muted mt-2">{tx('VMs need {span} installed and VM Options → QEMU Guest Agent enabled.', { span: <span className="font-mono text-white/70">qemu-guest-agent</span> })}</p>
         )}
       </Section>
 
       {/* Snapshots */}
-      <Section title="Snapshots Before Updates" description="Hive takes a Proxmox snapshot of the ticked guests before updating them, so an update can be rolled back from History. A snapshot takes up disk space, which grows until it is removed.">
+      <Section title={t('Snapshots Before Updates')} description={t('Hive takes a Proxmox snapshot of the ticked guests before updating them, so an update can be rolled back from History. A snapshot takes up disk space, which grows until it is removed.')}>
         <SnapshotSettings
           siteId={site.id}
           guests={[
@@ -728,12 +722,12 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       </Section>
 
       {/* Check schedule */}
-      <Section title="Check Schedule">
+      <Section title={t('Check Schedule')}>
         <div className="flex gap-3">
-          {(config.schedule?.times || ['08:00', '20:00']).map((t, i) => (
+          {(config.schedule?.times || ['08:00', '20:00']).map((time, i) => (
             <div key={i} className="flex-1">
-              <label className="label">Check {i + 1}</label>
-              <TimeInput value={t} onChange={v => {
+              <label className="label">{t('Check {number}', { number: i + 1 })}</label>
+              <TimeInput value={time} onChange={v => {
                 const times = [...(config.schedule?.times || ['08:00', '20:00'])]
                 times[i] = v; update('schedule.times', times)
               }} />
@@ -741,13 +735,13 @@ function SiteSettings({ site, onSaved, onDeleted }) {
           ))}
         </div>
         <div className="mt-3">
-          <label className="label">Timezone</label>
+          <label className="label">{t('Timezone')}</label>
           <TimezoneSelect value={config.schedule?.timezone || ''} onChange={tz => update('schedule.timezone', tz)} />
         </div>
       </Section>
 
       {/* Auto-update */}
-      <Section title="Auto-Update Groups" description="Schedule automatic updates per group at different times.">
+      <Section title={t('Auto-Update Groups')} description={t('Schedule automatic updates per group at different times.')}>
         <GroupEditor
           groups={config.autoUpdate?.groups || []}
           lxcList={lxcList}
@@ -757,51 +751,49 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       </Section>
 
       {/* Notifications */}
-      <Section title="Notification Channels" description="Discord, Slack, Teams, Gotify, ntfy, or any webhook. Configure which alerts each channel receives.">
+      <Section title={t('Notification Channels')} description={t('Discord, Slack, Teams, Gotify, ntfy, or any webhook. Configure which alerts each channel receives.')}>
         <NotificationChannels channels={config.notifications?.channels || []} onChange={channels => update('notifications.channels', channels)} />
       </Section>
 
       {/* Danger Zone */}
-      <Section title="Danger Zone" danger>
+      <Section title={t('Danger Zone')} danger>
         <div className="space-y-4">
           {/* Off-board */}
           <div className="flex items-center justify-between gap-4 pb-4 border-b border-border">
             <div>
-              <div className="text-sm text-white">Off-board Proxmox user</div>
-              <div className="text-xs text-muted mt-0.5">
-                Remove the <span className="font-mono">{config.ssh?.username || 'root'}</span> user and its sudoers rule from <span className="font-mono">{config.ssh?.host}</span>.
-              </div>
+              <div className="text-sm text-white">{t('Off-board Proxmox user')}</div>
+              <div className="text-xs text-muted mt-0.5">{tx('Remove the {span} user and its sudoers rule from {span2}.', { span: <span className="font-mono">{config.ssh?.username || 'root'}</span>, span2: <span className="font-mono">{config.ssh?.host}</span> })}</div>
             </div>
             <button className="btn-danger text-xs shrink-0" onClick={() => setShowOffboard(true)}>
-              Off-board
+              {t('Off-board')}
             </button>
           </div>
 
           <div className="flex items-center justify-between gap-4 pb-4 border-b border-border">
             <div>
-              <div className="text-sm text-white">Delete this site</div>
-              <div className="text-xs text-muted mt-0.5">Removes <strong>{site.name}</strong> from Proxmox Hive. Other sites are unaffected.</div>
+              <div className="text-sm text-white">{t('Delete this site')}</div>
+              <div className="text-xs text-muted mt-0.5">{tx('Removes {strong} from Proxmox Hive. Other sites are unaffected.', { strong: <strong>{site.name}</strong> })}</div>
             </div>
             {!showDeleteConfirm ? (
-              <button className="btn-danger text-xs shrink-0" onClick={() => setShowDeleteConfirm(true)}>Delete site</button>
+              <button className="btn-danger text-xs shrink-0" onClick={() => setShowDeleteConfirm(true)}>{t('Delete site')}</button>
             ) : (
               <div className="flex gap-2">
-                <button className="btn-danger text-xs" onClick={deleteSite}>Confirm delete</button>
-                <button className="btn-ghost text-xs" onClick={() => setShowDeleteConfirm(false)}>Cancel</button>
+                <button className="btn-danger text-xs" onClick={deleteSite}>{t('Confirm delete')}</button>
+                <button className="btn-ghost text-xs" onClick={() => setShowDeleteConfirm(false)}>{t('Cancel')}</button>
               </div>
             )}
           </div>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-sm text-white">Reset everything</div>
-              <div className="text-xs text-muted mt-0.5">Deletes all sites and configuration. Returns to the setup wizard. Cannot be undone.</div>
+              <div className="text-sm text-white">{t('Reset everything')}</div>
+              <div className="text-xs text-muted mt-0.5">{t('Deletes all sites and configuration. Returns to the setup wizard. Cannot be undone.')}</div>
             </div>
             {!showResetConfirm ? (
-              <button className="btn-danger text-xs shrink-0" onClick={() => setShowResetConfirm(true)}>Fresh reset</button>
+              <button className="btn-danger text-xs shrink-0" onClick={() => setShowResetConfirm(true)}>{t('Fresh reset')}</button>
             ) : (
               <div className="flex gap-2">
-                <button className="btn-danger text-xs" onClick={resetEverything}>Yes, reset all</button>
-                <button className="btn-ghost text-xs" onClick={() => setShowResetConfirm(false)}>Cancel</button>
+                <button className="btn-danger text-xs" onClick={resetEverything}>{t('Yes, reset all')}</button>
+                <button className="btn-ghost text-xs" onClick={() => setShowResetConfirm(false)}>{t('Cancel')}</button>
               </div>
             )}
           </div>
@@ -809,9 +801,9 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       </Section>
 
       <div className="flex items-center justify-end gap-3 pt-2 pb-8">
-        {saved && <span className="text-sm text-success fade-up flex items-center gap-1.5 font-medium"><img src="/check.svg" className="w-4 h-4" alt="" />Saved!</span>}
-        {saveError && <span className="text-sm text-danger fade-up flex items-center gap-1.5 font-medium"><img src="/cross.svg" className="w-4 h-4" alt="" />Save failed</span>}
-        <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</button>
+        {saved && <span className="text-sm text-success fade-up flex items-center gap-1.5 font-medium"><img src="/check.svg" className="w-4 h-4" alt="" />{t('Saved!')}</span>}
+        {saveError && <span className="text-sm text-danger fade-up flex items-center gap-1.5 font-medium"><img src="/cross.svg" className="w-4 h-4" alt="" />{t('Save failed')}</span>}
+        <button className="btn-primary" onClick={save} disabled={saving}>{saving ? t('Saving...') : t('Save changes')}</button>
       </div>
     </div>
   )
@@ -873,21 +865,21 @@ function ForceUpdateButton({ beta }) {
       <div className="flex items-center gap-3">
         <button className="btn-ghost text-xs" onClick={handleForce} disabled={busy}>
           {state === 'checking'
-            ? <><span className="pulse-dot w-1.5 h-1.5 rounded-full bg-accent inline-block mr-1.5" />Checking…</>
+            ? <><span className="pulse-dot w-1.5 h-1.5 rounded-full bg-accent inline-block mr-1.5" />{t('Checking…')}</>
             : state === 'applying'
-            ? <><span className="pulse-dot w-1.5 h-1.5 rounded-full bg-accent inline-block mr-1.5" />Updating…</>
-            : '↑ Force update now'}
+            ? <><span className="pulse-dot w-1.5 h-1.5 rounded-full bg-accent inline-block mr-1.5" />{t('Updating…')}</>
+            : t('↑ Force update now')}
         </button>
-        {state === 'uptodate' && <span className="text-xs text-success flex items-center gap-1"><img src="/check.svg" className="w-3.5 h-3.5" alt="" />Already up to date</span>}
-        {state === 'idle' && <span className="text-[10px] text-muted">{beta ? 'Pulls latest dev image' : 'Pulls latest stable image'}</span>}
+        {state === 'uptodate' && <span className="text-xs text-success flex items-center gap-1"><img src="/check.svg" className="w-3.5 h-3.5" alt="" />{t('Already up to date')}</span>}
+        {state === 'idle' && <span className="text-[10px] text-muted">{beta ? t('Pulls latest dev image') : t('Pulls latest stable image')}</span>}
       </div>
       {(state === 'applying' || state === 'done-ok' || state === 'done-fail') && (
         <div>
           <div ref={logRef} className="bg-base-900 rounded font-mono text-xs text-muted p-3 max-h-48 overflow-y-auto whitespace-pre-wrap border border-border">
-            {logs.join('') || 'Starting…'}
+            {logs.join('') || t('Starting…')}
           </div>
-          {state === 'done-ok' && <p className="text-xs text-muted mt-1">Restarting — page will reload when server is back up…</p>}
-          {state === 'done-fail' && <p className="text-xs text-danger mt-1">Update failed — see error above.</p>}
+          {state === 'done-ok' && <p className="text-xs text-muted mt-1">{t('Restarting — page will reload when server is back up…')}</p>}
+          {state === 'done-fail' && <p className="text-xs text-danger mt-1">{t('Update failed — see error above.')}</p>}
         </div>
       )}
     </div>
@@ -919,9 +911,9 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
     <div className="min-h-full flex flex-col">
       <header className="border-b border-border bg-base-900/80 backdrop-blur-md sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-5 h-14 flex items-center gap-4">
-          <button onClick={onBack} className="text-muted hover:text-white transition-colors text-sm">← Dashboard</button>
+          <button onClick={onBack} className="text-muted hover:text-white transition-colors text-sm">{t('← Dashboard')}</button>
           <span className="text-border">|</span>
-          <span className="text-white text-sm font-medium">Settings</span>
+          <span className="text-white text-sm font-medium">{t('Settings')}</span>
         </div>
       </header>
 
@@ -935,36 +927,47 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
           ))}
           <button onClick={() => setShowAddSite(true)}
             className="text-xs px-3 py-1.5 rounded-full border border-dashed border-border text-muted hover:text-white hover:border-base-500 transition-all">
-            + New site
+            {t('+ New site')}
           </button>
         </div>
 
-        <Section title="Proxmox Hive Updates" description="Controls how Proxmox Hive checks for and applies its own updates.">
+        <Section title={t('Language')} description={t('The language of the interface, the dates and the notifications Hive sends.')}>
+          <label className="flex items-center justify-between gap-3 text-sm text-white">
+            {t('Language')}
+            <select value={appSettings.language || getLanguage()}
+              onChange={e => { setLanguage(e.target.value); patchAppSettings({ language: e.target.value }) }}
+              className="bg-base-700 border border-border rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-accent/60">
+              {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+            </select>
+          </label>
+        </Section>
+
+        <Section title={t('Proxmox Hive Updates')} description={t('Controls how Proxmox Hive checks for and applies its own updates.')}>
           <Toggle
             value={appSettings.betaUpdates || false}
             onChange={v => patchAppSettings({ betaUpdates: v })}
-            label="Beta updates"
-            description="Always take the newest build, whether that is a stable release or the dev branch. Dev builds carry changes that have not been released yet and may be less stable."
+            label={t('Beta updates')}
+            description={t('Always take the newest build, whether that is a stable release or the dev branch. Dev builds carry changes that have not been released yet and may be less stable.')}
           />
           <Toggle
             value={appSettings.showWhatsNew !== false}
             onChange={v => patchAppSettings({ showWhatsNew: v })}
-            label="Show what's new"
-            description="Show the release notes once in the browser after an update that adds or changes something. Bug-fix releases stay silent."
+            label={t('Show what\'s new')}
+            description={t('Show the release notes once in the browser after an update that adds or changes something. Bug-fix releases stay silent.')}
           />
           <ForceUpdateButton beta={appSettings.betaUpdates || false} />
         </Section>
 
-        <Section title="Release notes" description="Review application changelogs before updating.">
+        <Section title={t('Release notes')} description={t('Review application changelogs before updating.')}>
           <Toggle
             value={appSettings.checkBreakingChanges === true}
             onChange={v => patchAppSettings({ checkBreakingChanges: v })}
-            label="Warn about breaking changes"
-            description="Check GitHub release notes for possible breaking changes. Shows a marker on the update card and in the release notes, and asks for a confirmation before updating. Warnings are advisory. Off by default because GitHub limits requests without a token."
+            label={t('Warn about breaking changes')}
+            description={t('Check GitHub release notes for possible breaking changes. Shows a marker on the update card and in the release notes, and asks for a confirmation before updating. Warnings are advisory. Off by default because GitHub limits requests without a token.')}
           />
         </Section>
 
-        <Section title="Authentication" description="Ask for a username and password before the dashboard, the API and the live terminal can be used.">
+        <Section title={t('Authentication')} description={t('Ask for a username and password before the dashboard, the API and the live terminal can be used.')}>
           <AuthSettings onChanged={onAuthChanged} />
         </Section>
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../i18n/index.js'
 
 export default function Login({ onLoggedIn }) {
   const [username, setUsername] = useState('')
@@ -18,9 +19,9 @@ export default function Login({ onLoggedIn }) {
       })
       if (res.ok) { onLoggedIn(); return }
       const data = await res.json().catch(() => ({}))
-      setError(data.error || 'Could not sign in')
+      setError(data.error || t('Could not sign in'))
     } catch {
-      setError('Could not reach the server')
+      setError(t('Could not reach the server'))
     }
     setBusy(false)
   }
@@ -32,18 +33,18 @@ export default function Login({ onLoggedIn }) {
           <img src="/hive.svg" alt="" className="w-12 h-12" />
           <div>
             <h1 className="text-white text-lg font-semibold">Proxmox Hive</h1>
-            <p className="text-xs text-muted mt-0.5">Sign in to continue</p>
+            <p className="text-xs text-muted mt-0.5">{t('Sign in to continue')}</p>
           </div>
         </div>
 
         <div>
-          <label className="label" htmlFor="hive-username">Username</label>
+          <label className="label" htmlFor="hive-username">{t('Username')}</label>
           <input id="hive-username" className="input" autoComplete="username" autoFocus
             value={username} onChange={e => setUsername(e.target.value)} />
         </div>
 
         <div>
-          <label className="label" htmlFor="hive-password">Password</label>
+          <label className="label" htmlFor="hive-password">{t('Password')}</label>
           <input id="hive-password" className="input" type="password" autoComplete="current-password"
             value={password} onChange={e => setPassword(e.target.value)} />
         </div>
@@ -51,7 +52,7 @@ export default function Login({ onLoggedIn }) {
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
         <button type="submit" className="btn-primary w-full justify-center" disabled={busy || !username || !password}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? t('Signing in…') : t('Sign in')}
         </button>
       </form>
     </div>
