@@ -52,7 +52,7 @@ export default function ReleaseNotesDialog({ app, onClose }) {
             <h3>{release.tag}</h3>
             {original && <a href={original} target="_blank" rel="noopener noreferrer">Original ↗</a>}
           </div>
-          {release.warnings?.length > 0 && <p className="rn-notice">Review possible changes · {release.warnings.join(', ')}</p>}
+          {release.breaking && <p className="rn-notice">Possible breaking changes in this release. Review them before updating.</p>}
           <ReleaseNotesMarkdown body={release.body} base={original || undefined} />
           {release.truncated && <p className="rn-notice">Notes truncated. Open the original release.</p>}
         </section>

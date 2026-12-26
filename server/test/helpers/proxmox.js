@@ -48,18 +48,38 @@ export async function fakeProxmox() {
     const ct = Number(cmd.match(/pct exec (\d+)/)?.[1])
     if (ct) {
       if (fail.ct === ct) return null
-      if (cmd.includes('/etc/proxmox-hive/hive-update')) {
-        const adapter = state.custom[ct]
-        if (cmd.includes('--apply ')) {
-          if (!adapter || adapter.fail) return { code: 1 }
+      if (/pct exec \d+ -- LC_ALL=C/.test(cmd)) return { code: 127 }
+      if (/apt-get -s upgrade/.test(cmd)) return fail.ctDryRun ? { code: 100 } : { out: state.ctDryRun || '' }
+      if (cmd.includes('/etc/proxmox-hive')) {
+        const raw = state.custom[ct]
+        const adapters = !raw ? [] : Array.isArray(raw) ? raw : [raw]
+        if (cmd.includes('for f in') && cmd.includes('stat -c') && cmd.includes('LC ')) {
+          const out = ['D 0 755 directory', 'D 0 755 directory',
+            adapters.length ? 'U 0 755 directory' : 'U absent', 'L absent']
+          for (const adapter of adapters) {
+            out.push(`F ${adapter.id} 0 755 regular file`)
+            const b64 = Buffer.from(JSON.stringify({ schema: 1, updates: [adapter] })).toString('base64')
+            out.push(`C ${adapter.id} 0 ${b64}`)
+          }
+          return { out: out.join('\n') + '\n' }
+        }
+        if (cmd.includes('for f in') && cmd.includes('stat -c')) {
+          return { out: adapters.length
+            ? 'D 0 755 directory\n'.repeat(3) + adapters.map(a => `F ${a.id} 0 755 regular file\n`).join('')
+            : 'absent\n' }
+        }
+        const id = cmd.match(/proxmox-hive\/updaters\/([a-z0-9._-]+)/)?.[1]
+        const adapter = adapters.find(a => a.id === id)
+        if (!adapter) return { code: 1 }
+        if (cmd.includes('stat -c')) return { out: '0 755 regular file\n' }
+        if (cmd.includes('--apply')) {
+          if (adapter.fail) return { code: 1 }
           adapter.currentVersion = adapter.newVersion
           adapter.status = 'current'
           return {}
         }
-        if (cmd.includes('--check')) return adapter
-          ? { out: JSON.stringify({ schema: 1, updates: [adapter] }) }
-          : { code: 1 }
-        return { out: adapter ? '0 755 directory\n0 755 directory\n0 755 regular file\n' : 'absent\n' }
+        if (cmd.includes('--check')) return { out: JSON.stringify({ schema: 1, updates: [adapter] }) }
+        return { code: 1 }
       }
       // A container with a Community Scripts helper: `update` text, a version
       // marker, and an apply that moves the marker to `writes` (or leaves it).
@@ -79,6 +99,7 @@ export async function fakeProxmox() {
       if (/apt list --upgradable/.test(cmd)) return fail.ctApt === ct ? { code: 100 } : { out: packageList(state.ctPackages) }
       return {}
     }
+    if (/apt-get -s upgrade/.test(cmd)) return fail.nodeDryRun ? { code: 100 } : { out: state.nodeDryRun || '' }
     if (/^apt list --upgradable/.test(cmd)) {
       if (state.onNodeList) {
         const hook = state.onNodeList

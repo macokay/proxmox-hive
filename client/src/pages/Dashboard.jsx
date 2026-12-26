@@ -5,6 +5,7 @@ import LXCCard from '../components/LXCCard.jsx'
 import VMCard from '../components/VMCard.jsx'
 import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
+import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates } from '../utils/updateSelection.js'
 
 function formatRelative(ts, now = Date.now()) {
   if (!ts) return null
@@ -84,38 +85,67 @@ function SiteDropdown({ sites, activeSiteId, onSiteChange, onAddSite }) {
 const unknownAppCount = lc => (lc?.lxc || []).reduce((a, l) => a + (l.appStatuses || []).filter(s => s.status === 'unknown').length, 0)
 const notCheckedText = n => `${n} app${n !== 1 ? 's' : ''} could not be checked`
 
-function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) {
+function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standard', onClose, onUpdate }) {
+  const initialFull = initialMode === 'all'
   const [selected, setSelected] = useState(() => {
     const s = new Set()
-    if ((nodeData?.updates || 0) > 0) s.add('node')
-    lxcData.forEach(l => { if (((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running) s.add(`lxc-${l.vmid}`) })
+    if (updateNames(nodeData?.packages || [], [], initialFull).length) s.add('node')
+    lxcData.forEach(l => { if (updateNames(l.packages, l.appUpdates, initialFull).length > 0 && l.running) s.add(`lxc-${l.vmid}`) })
     vmData.forEach(v => { if ((v.packages?.length || 0) > 0 && v.running && !v.noAgent) s.add(`vm-${v.vmid}`) })
     return s
   })
+  const [includeFull, setIncludeFull] = useState(initialFull)
+  const [nodeFull, setNodeFull] = useState(initialFull)
+  const [mode, setMode] = useState(initialMode)
   const [running, setRunning] = useState(false)
   const [keptBackWarning, setKeptBackWarning] = useState(false)
 
   function toggle(id) {
+    setMode(null)
     setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
     setKeptBackWarning(false)
   }
 
-  const selectedKeptBackCount = lxcData
+  function selectMode(mode) {
+    const full = mode === 'all'
+    setIncludeFull(full)
+    setNodeFull(full)
+    setMode(mode)
+    setKeptBackWarning(false)
+    const keys = new Set()
+    if (mode !== 'none') {
+      if (updateNames(nodeData?.packages || [], [], full).length) keys.add('node')
+      lxcData.forEach(l => {
+        if (l.running && updateNames(l.packages, l.appUpdates, full).length) keys.add(`lxc-${l.vmid}`)
+      })
+      vmData.forEach(v => {
+        if (v.running && !v.noAgent && v.packages?.length) keys.add(`vm-${v.vmid}`)
+      })
+    }
+    setSelected(keys)
+  }
+
+  const selectedKeptBackCount = (selected.has('node') && nodeFull ? (nodeData?.packages || []).filter(p => p.keptBack).length : 0) + lxcData
     .filter(l => selected.has(`lxc-${l.vmid}`))
-    .reduce((a, l) => a + (l.packages || []).filter(p => p.keptBack).length, 0)
+    .reduce((a, l) => a + (includeFull ? (l.packages || []).filter(p => p.keptBack).length : 0), 0)
+
+  const selectedBreaking = lxcData
+    .filter(l => selected.has(`lxc-${l.vmid}`) && l.running)
+    .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length)
+      .map(p => p.displayName || p.name))
 
   async function start(force = false) {
-    if (selectedKeptBackCount > 0 && !force) {
+    if ((selectedKeptBackCount > 0 || selectedBreaking.length > 0) && !force) {
       setKeptBackWarning(true)
       return
     }
     setRunning(true)
     const targets = []
-    if (selected.has('node') && (nodeData?.updates || 0) > 0) targets.push({ type: 'node', vmid: null, label: 'Proxmox Node' })
+    if (selected.has('node') && (nodeData?.updates || 0) > 0) targets.push({ type: 'node', vmid: null, label: 'Proxmox Node', packages: nodeFull || !(nodeData.packages || []).some(p => p.keptBack) ? null : updateNames(nodeData.packages) })
     lxcData.forEach(l => {
       const key = `lxc-${l.vmid}`
       if (selected.has(key) && ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running)
-        targets.push({ type: 'lxc', vmid: l.vmid, label: l.name })
+        targets.push({ type: 'lxc', vmid: l.vmid, label: l.name, packages: includeFull ? null : standardLxcSelection(l) })
     })
     vmData.forEach(v => {
       const key = `vm-${v.vmid}`
@@ -124,15 +154,15 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
     })
     onClose()
     // Run all updates concurrently
-    await Promise.all(targets.map(t => onUpdate(t.type, t.vmid)))
+    await Promise.all(targets.filter(t => !t.packages || t.packages.length > 0).map(t => onUpdate(t.type, t.vmid, t.packages)))
   }
 
   const totalSelected = [...selected].reduce((acc, id) => {
-    if (id === 'node') return acc + (nodeData?.updates || 0)
+    if (id === 'node') return acc + updateNames(nodeData?.packages || [], [], nodeFull).length
     if (id.startsWith('lxc-')) {
       const vmid = Number(id.slice(4))
       const l = lxcData.find(x => x.vmid === vmid)
-      return acc + (l ? (l.packages?.length || 0) + (l.appUpdates?.length || 0) : 0)
+      return acc + (l ? updateNames(l.packages, l.appUpdates, includeFull).length : 0)
     }
     if (id.startsWith('vm-')) {
       const vmid = Number(id.slice(3))
@@ -143,10 +173,10 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
   }, 0)
 
   const allItems = [
-    ...(nodeData?.updates > 0 ? [{ key: 'node', icon: 'proxmox', name: 'Proxmox Node', count: nodeData.updates }] : []),
+    ...(nodeData?.updates > 0 ? [{ key: 'node', icon: 'proxmox', name: 'Proxmox Node', count: updateNames(nodeData.packages || [], [], nodeFull).length, disabled: !nodeFull && !updateNames(nodeData.packages || []).length }] : []),
     ...lxcData.filter(l => ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0).map(l => ({
-      key: `lxc-${l.vmid}`, icon: 'lxc', name: l.name, count: (l.packages?.length || 0) + (l.appUpdates?.length || 0),
-      disabled: !l.running
+      key: `lxc-${l.vmid}`, icon: 'lxc', name: l.name, count: updateNames(l.packages, l.appUpdates, includeFull).length,
+      disabled: !l.running || (!includeFull && !updateNames(l.packages, l.appUpdates).length)
     })),
     ...vmData.filter(v => (v.packages?.length || 0) > 0).map(v => ({
       key: `vm-${v.vmid}`, icon: 'vm', name: `${v.name} (VM)`, count: v.packages?.length || 0,
@@ -162,6 +192,14 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <h3 className="text-white font-semibold text-sm">Select updates to apply</h3>
           <button onClick={onClose} className="text-muted hover:text-white text-sm transition-colors">✕</button>
+        </div>
+        <div className="px-5 pt-4 flex flex-wrap gap-3 text-xs text-accent">
+          <button title="Select all updates, including full-upgrades" aria-pressed={mode === 'all'} onClick={() => selectMode('all')}
+            className={mode === 'all' ? 'text-white underline' : ''}>All</button>
+          <button title="Select standard updates only" aria-pressed={mode === 'standard'} onClick={() => selectMode('standard')}
+            className={mode === 'standard' ? 'text-white underline' : ''}>Standard</button>
+          <button title="Clear the selection" aria-pressed={mode === 'none'} onClick={() => selectMode('none')}
+            className={mode === 'none' ? 'text-white underline' : ''}>None</button>
         </div>
         <div className="p-4 space-y-2 max-h-80 overflow-y-auto">
           {allItems.map(item => (
@@ -181,13 +219,17 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, onClose, onUpdate }) 
         </div>
         {keptBackWarning && (
           <div className="mx-5 mb-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2.5">
-            <p className="text-xs text-warning/90 mb-2">
-              {selectedKeptBackCount} package{selectedKeptBackCount !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones. Continue?
-            </p>
+            {selectedKeptBackCount > 0 && <p className="text-xs text-warning/90 mb-2">
+              {selectedKeptBackCount} package{selectedKeptBackCount !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones.
+            </p>}
+            {selectedBreaking.length > 0 && <p className="text-xs text-warning/90 mb-2">
+              Possible breaking changes: {selectedBreaking.join(', ')}.
+            </p>}
+            <p className="text-xs text-warning/90 mb-2">Continue with these updates?</p>
             <div className="flex gap-2">
               <button className="text-[10px] px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
                 onClick={() => start(true)}>
-                Yes, run full-upgrade
+                Confirm update
               </button>
               <button className="text-[10px] px-2.5 py-1 rounded border border-border text-muted hover:text-white transition-colors"
                 onClick={() => setKeptBackWarning(false)}>
@@ -292,7 +334,7 @@ function TerminalPanel({ term, onClose }) {
 // ─── Single Site View ──────────────────────────────────────────────────────────
 
 function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
-  const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [updateModalMode, setUpdateModalMode] = useState(null)
   const [selectedCards, setSelectedCards] = useState(new Set())
   const [batchKeptBackWarning, setBatchKeptBackWarning] = useState(false)
 
@@ -308,6 +350,9 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const nodeData = site.lastCheck?.node
   const lxcData = site.lastCheck?.lxc || []
   const vmData = site.lastCheck?.vms || []
+
+  // Only running targets can actually be selected and updated.
+  const { standardUpdates, allUpdates, keptBackCount } = countUpdates(nodeData, lxcData, vmData)
   const totalUpdates = (nodeData?.updates || 0)
     + lxcData.reduce((a, l) => a + (l.packages?.length || 0) + (l.appUpdates?.length || 0), 0)
     + vmData.reduce((a, v) => a + (v.packages?.length || 0), 0)
@@ -320,7 +365,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
   const updatableLXC = lxcData.filter(l => ((l.packages?.length || 0) + (l.appUpdates?.length || 0)) > 0 && l.running)
   const updatableVMs = vmData.filter(v => (v.packages?.length || 0) > 0 && v.running && !v.noAgent)
   const allUpdatableKeys = [
-    ...updatableLXC.map(l => `lxc-${l.vmid}`),
+    ...updatableLXC.filter(l => updateNames(l.packages, l.appUpdates).length > 0).map(l => `lxc-${l.vmid}`),
     ...updatableVMs.map(v => `vm-${v.vmid}`),
   ]
   const allCardsSelected = allUpdatableKeys.length > 0 && allUpdatableKeys.every(k => selectedCards.has(k))
@@ -342,12 +387,12 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
     setSelectedCards(new Set())
   }
 
-  const batchKeptBackCount = lxcData
+  const batchBreaking = lxcData
     .filter(l => selectedCards.has(`lxc-${l.vmid}`))
-    .reduce((a, l) => a + (l.packages || []).filter(p => p.keptBack).length, 0)
+    .flatMap(l => (l.appUpdates || []).filter(p => p.breakingChanges?.length).map(p => p.displayName || p.name))
 
   async function updateSelected(force = false) {
-    if (batchKeptBackCount > 0 && !force) {
+    if (needsBreakingConfirmation(batchBreaking, force)) {
       setBatchKeptBackWarning(true)
       return
     }
@@ -356,30 +401,31 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
     for (const key of selectedCards) {
       if (key.startsWith('lxc-')) {
         const vmid = Number(key.slice(4))
-        targets.push({ type: 'lxc', vmid })
+        targets.push({ type: 'lxc', vmid, packages: standardLxcSelection(lxcData.find(l => l.vmid === vmid) || {}) })
       } else if (key.startsWith('vm-')) {
         const vmid = Number(key.slice(3))
         targets.push({ type: 'vm', vmid })
       }
     }
     clearSelection()
-    await Promise.all(targets.map(t => onUpdate(site.id, t.type, t.vmid, null)))
+    await Promise.all(targets.filter(t => !t.packages || t.packages.length > 0).map(t => onUpdate(site.id, t.type, t.vmid, t.packages ?? null)))
   }
 
   return (
     <div>
-      {showUpdateModal && (
+      {updateModalMode && (
         <UpdateSelectionModal
           nodeData={nodeData}
           lxcData={lxcData}
           vmData={vmData}
-          onClose={() => setShowUpdateModal(false)}
-          onUpdate={(target, vmid) => onUpdate(site.id, target, vmid)}
+          initialMode={updateModalMode}
+          onClose={() => setUpdateModalMode(null)}
+          onUpdate={(target, vmid, packages) => onUpdate(site.id, target, vmid, packages)}
         />
       )}
 
       {!checking && site.lastCheck && (
-        <div className={`card px-5 py-4 mb-8 flex items-center gap-4 fade-up ${totalUpdates > 0 ? 'border-accent/30' : ''}`}>
+        <div className={`card px-5 py-4 mb-8 flex flex-wrap items-center gap-4 fade-up ${totalUpdates > 0 ? 'border-accent/30' : ''}`}>
           <div className="w-8 h-8 shrink-0"><img src={totalUpdates > 0 ? '/sync.svg' : checkIncomplete ? '/cross.svg' : '/check.svg'} className="w-8 h-8" alt="" /></div>
           <div className="flex-1">
             <div className="font-semibold text-white text-sm">
@@ -389,11 +435,22 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
             {unknownApps > 0 && <div className="text-xs text-warning mt-0.5">{notCheckedText(unknownApps)}</div>}
             <div className="text-xs text-muted mt-0.5">Next check: {site.schedule?.times?.join(' and ')}</div>
           </div>
-          {totalUpdates > 0 && (
-            <button className="btn-primary text-xs" disabled={Object.keys(activeUpdates).length > 0}
-              onClick={() => setShowUpdateModal(true)}>
-              ↑ Update all ({totalUpdates})
-            </button>
+          {allUpdates > 0 && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {keptBackCount > 0 && (
+                <button className="btn-primary text-xs whitespace-nowrap" disabled={Object.keys(activeUpdates).length > 0 || standardUpdates === 0}
+                  title="Exclude packages requiring full-upgrade"
+                  onClick={() => setUpdateModalMode('standard')}>
+                  ↑ Update standard ({standardUpdates})
+                </button>
+              )}
+              <button className={`text-xs whitespace-nowrap ${keptBackCount > 0 ? 'px-3 py-2 rounded-md border border-warning/40 bg-warning/10 text-warning hover:bg-warning/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed' : 'btn-primary'}`}
+                disabled={Object.keys(activeUpdates).length > 0}
+                title={keptBackCount > 0 ? 'Includes packages requiring full-upgrade' : undefined}
+                onClick={() => setUpdateModalMode('all')}>
+                {keptBackCount > 0 ? '⚠' : '↑'} Update all ({allUpdates})
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -432,7 +489,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                       <>
                         {batchKeptBackWarning ? (
                           <>
-                            <span className="text-xs text-warning/90">{batchKeptBackCount} pkg{batchKeptBackCount !== 1 ? 's' : ''} need full-upgrade</span>
+                            <span className="text-xs text-warning/90">Possible breaking changes: {batchBreaking.join(', ')}</span>
                             <button className="text-xs px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
                               onClick={() => updateSelected(true)}>
                               Confirm
@@ -449,11 +506,11 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                         </button>
                         <button className="btn-primary text-xs py-1 px-3"
                           disabled={Object.keys(activeUpdates).length > 0}
-                          onClick={() => updateSelected(false)}>
+                          onClick={() => updateSelected()}>
                           ↑ Update {selectedCards.size} selected
                         </button>
-                          </>
-                        )}
+                      </>
+                      )}
                       </>
                     )}
                     {selectedCards.size === 0 && (
@@ -471,7 +528,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                     onUpdate={(vmid, pkgs) => onUpdate(site.id, 'lxc', vmid, pkgs)}
                     updating={!!activeUpdates[`lxc-${lxc.vmid}`]}
                     isCardSelected={selectedCards.has(`lxc-${lxc.vmid}`)}
-                    onCardSelect={updatableLXC.length > 1 ? (vmid) => toggleCard('lxc', vmid) : null} />
+                    onCardSelect={updatableLXC.length > 1 && updateNames(lxc.packages, lxc.appUpdates).length > 0 ? (vmid) => toggleCard('lxc', vmid) : null} />
                 ))}
               </div>
             </section>
@@ -490,7 +547,7 @@ function SiteView({ site, activeUpdates, onUpdate, onCheck, checking }) {
                         </button>
                         <button className="btn-primary text-xs py-1 px-3"
                           disabled={Object.keys(activeUpdates).length > 0}
-                          onClick={updateSelected}>
+                          onClick={() => updateSelected()}>
                           ↑ Update {selectedCards.size} selected
                         </button>
                       </>

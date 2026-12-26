@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { getReleaseNotes, validNotesRequest } from '../services/releaseNotes.js'
+import { loadWhatsNew } from '../services/whatsNew.js'
 import net from 'net'
 import os from 'os'
 import { createSSHConnection, toVmid, toVmidList, validVmids, toPackageNames } from '../services/ssh.js'
@@ -11,6 +12,7 @@ import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUp
 import { testChannel } from '../services/notifications.js'
 import { getHistory, getEntry } from '../services/history.js'
 import { isKeepDays, MAX_KEEP_DAYS, hasSnapshot, listSnapshots } from '../services/snapshots.js'
+import { offboardScript } from '../services/offboard.js'
 import { broadcast } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, checkDockerSocket } from '../services/selfUpdate.js'
 
@@ -18,8 +20,18 @@ const router = Router()
 
 router.post('/release-notes', async (req, res) => {
   if (!validNotesRequest(req.body)) return res.status(400).json({ error: 'Invalid release notes request.' })
-  try { res.json(await getReleaseNotes(req.body)) }
+  try {
+    const notes = await getReleaseNotes(req.body)
+    if (getAppSettings().checkBreakingChanges === true) return res.json(notes)
+    res.json({ ...notes, releases: notes.releases.map(({ breaking, ...release }) => release) })
+  }
   catch (error) { res.status(502).json({ error: error.message || 'Could not load release notes.' }) }
+})
+
+router.get('/whats-new', async (req, res) => {
+  if (getAppSettings().showWhatsNew === false) return res.json({ show: false })
+  try { res.json(await loadWhatsNew(getCurrentVersion(), typeof req.query.since === 'string' ? req.query.since : '')) }
+  catch (error) { res.status(502).json({ error: error.message || 'Could not load what is new.' }) }
 })
 
 // ─── Version ──────────────────────────────────────────────────────────────────
@@ -571,34 +583,11 @@ router.post('/sites/:id/offboard', async (req, res) => {
   //    (done before removing key files so we can read the pub key)
   // NOTE: sudo itself is intentionally left installed.
 
-  const p = isRoot ? '' : 'sudo '
-
   let script
-  if (isRoot) {
-    // Can't delete root user. Remove key pair + strip from authorized_keys.
-    script = [
-      // Remove specific key from authorized_keys BEFORE deleting key files
-      `if [ -f /root/.ssh/pvehive.pub ]; then PUBKEY=$(cat /root/.ssh/pvehive.pub); grep -vF "$PUBKEY" /root/.ssh/authorized_keys > /tmp/_ak_tmp 2>/dev/null && mv /tmp/_ak_tmp /root/.ssh/authorized_keys || true; fi`,
-      // Remove generated key pair
-      `rm -f /root/.ssh/pvehive /root/.ssh/pvehive.pub 2>/dev/null || true`,
-      // Remove sudoers file if present (option B doesn't create one, but just in case)
-      `rm -f /etc/sudoers.d/root 2>/dev/null || true`,
-      `echo __offboard_ok__`,
-    ].join('; ')
-  } else {
-    script = [
-      // Kill any active sessions for the user first
-      `${p}pkill -u ${username} 2>/dev/null || true`,
-      // Try deluser first, then force userdel
-      `${p}deluser --remove-home ${username} 2>/dev/null || ${p}userdel -rf ${username} 2>/dev/null || true`,
-      // Belt-and-braces: remove home manually if still there
-      `${p}rm -rf /home/${username} 2>/dev/null || true`,
-      // Remove sudoers file
-      `${p}rm -f /etc/sudoers.d/${username} 2>/dev/null || true`,
-      // Remove generated key pair from root's home
-      `${p}rm -f /root/.ssh/pvehive /root/.ssh/pvehive.pub 2>/dev/null || true`,
-      `echo __offboard_ok__`,
-    ].join('; ')
+  try {
+    script = offboardScript(username)
+  } catch (e) {
+    return res.json({ ok: false, fallback: true, error: e.message, username, isRoot, hasKey })
   }
 
   try {

@@ -421,15 +421,13 @@ export async function detectCommunityUpdate(sshConfig, vmid) {
 export async function detectAppUpdates(vmid, site) {
   const sshConfig = site.ssh
   const custom = await detectCustomUpdates(sshConfig, vmid)
-  // An installed adapter owns application detection for this container.
-  if (custom) return custom
   const appUpdates = []
   const community = await detectCommunityUpdate(sshConfig, vmid)
 
   const { stdout, code } = await execInLXC(sshConfig, vmid,
     'systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null'
   )
-  if (code !== 0) return { updates: appUpdates, statuses: community.statuses }
+  if (code !== 0) return mergeCustomUpdates(custom, community)
 
   const runningServices = stdout.split('\n')
     .map(line => line.trim().split(/\s+/)[0]?.replace('.service', ''))
@@ -456,7 +454,19 @@ export async function detectAppUpdates(vmid, site) {
   }
   appUpdates.push(...community.updates.filter(keepCommunity))
 
-  return { updates: appUpdates, statuses: community.statuses.filter(keepCommunity) }
+  return mergeCustomUpdates(custom, { updates: appUpdates, statuses: community.statuses.filter(keepCommunity) })
+}
+
+// Match stable application IDs, not display names or the container name.
+export function mergeCustomUpdates(custom, detected) {
+  if (!custom) return detected
+  const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const ids = new Set(custom.statuses.map(item => normalize(item.id)).filter(Boolean))
+  const keep = item => ![item.slug, item.name].filter(Boolean).some(value => ids.has(normalize(value)))
+  return {
+    updates: [...detected.updates.filter(keep), ...custom.updates],
+    statuses: [...detected.statuses.filter(keep), ...custom.statuses],
+  }
 }
 
 // ─── Update functions (used by appUpdater.js) ─────────────────────────────────

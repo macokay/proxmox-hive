@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ReleaseNotesDialog from './ReleaseNotesDialog.jsx'
+import { updateNames, sameSelection, updateButtonLabel } from '../utils/updateSelection.js'
 
 const APP_BADGES = {
   custom:      { label: 'custom', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' },
@@ -42,7 +43,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
 
   const [notesApp, setNotesApp] = useState(null)
   const [selectedPkgs, setSelectedPkgs] = useState(null)
-  const [confirmFullUpgrade, setConfirmFullUpgrade] = useState(false)
+  const [confirmUpdate, setConfirmUpdate] = useState(false)
   const [expanded, setExpanded] = useState(false)
 
   const SHOW_COUNT = 5
@@ -51,32 +52,31 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
   const hiddenCount = totalUpdates - SHOW_COUNT
   const sortedPackages = [...(lxc.packages || [])].sort((a, b) => (b.keptBack ? 1 : 0) - (a.keptBack ? 1 : 0))
 
-  const allPkgNames = [
-    ...appUpdates.map(p => p.name),
-    ...(lxc.packages || []).map(p => p.name)
-  ]
-  const effectiveSelected = selectedPkgs ?? new Set(allPkgNames)
+  const allPkgNames = updateNames(lxc.packages || [], appUpdates, true)
+  const standardNames = updateNames(lxc.packages || [], appUpdates)
+  const effectiveSelected = selectedPkgs ?? new Set(standardNames)
   const selectionCount = effectiveSelected.size
 
   // Kept-back packages that are in the current selection
   const selectedKeptBack = (lxc.packages || []).filter(p => p.keptBack && effectiveSelected.has(p.name))
+  const selectedBreaking = appUpdates.filter(p => p.breakingChanges?.length && effectiveSelected.has(p.name))
 
   function togglePkg(name) {
-    const base = selectedPkgs ?? new Set(allPkgNames)
+    const base = effectiveSelected
     const next = new Set(base)
     next.has(name) ? next.delete(name) : next.add(name)
-    setSelectedPkgs(next.size === allPkgNames.length ? null : next)
-    setConfirmFullUpgrade(false)
+    setConfirmUpdate(false)
+    setSelectedPkgs(sameSelection(next, new Set(standardNames)) ? null : next)
   }
 
   function handleUpdateClick() {
-    if (selectedKeptBack.length > 0 && !confirmFullUpgrade) {
-      setConfirmFullUpgrade(true)
+    if ((selectedKeptBack.length > 0 || selectedBreaking.length > 0) && !confirmUpdate) {
+      setConfirmUpdate(true)
       return
     }
-    const pkgList = selectedPkgs ? [...selectedPkgs] : null
+    const pkgList = sameSelection(effectiveSelected, new Set(allPkgNames)) ? null : [...effectiveSelected]
     onUpdate(lxc.vmid, pkgList)
-    setConfirmFullUpgrade(false)
+    setConfirmUpdate(false)
   }
 
   return (
@@ -143,10 +143,13 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
             </span>
             <div className="flex gap-2">
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => { setSelectedPkgs(null); setConfirmFullUpgrade(false) }}>All</button>
+                onClick={() => { setSelectedPkgs(new Set(allPkgNames)); setConfirmUpdate(false) }}>All</button>
               <span className="text-[10px] text-border">·</span>
               <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
-                onClick={() => { setSelectedPkgs(new Set()); setConfirmFullUpgrade(false) }}>None</button>
+                onClick={() => { setSelectedPkgs(null); setConfirmUpdate(false) }} title="Exclude packages requiring full-upgrade">Standard</button>
+              <span className="text-[10px] text-border">·</span>
+              <button className="text-[10px] text-accent/70 hover:text-accent transition-colors"
+                onClick={() => { setSelectedPkgs(new Set()); setConfirmUpdate(false) }}>None</button>
             </div>
           </div>}
 
@@ -163,11 +166,21 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
                 <AppBadge appType={pkg.appType} />
                 <span className="text-muted shrink-0 max-w-[80px] truncate" title={pkg.newVersion}>{pkg.newVersion}</span>
               </button>
-              {pkg.releaseNotes && <button className="text-[10px] text-accent border border-border rounded px-1.5 py-1 shrink-0"
-                onClick={() => setNotesApp(pkg)} title="Release notes">Notes</button>}
+              {(pkg.releaseNotes || pkg.breakingChanges?.length) && <button
+                className={pkg.breakingChanges?.length
+                  ? "text-[10px] text-warning bg-warning/10 border border-warning/30 rounded px-1.5 py-1 shrink-0"
+                  : "text-[10px] text-accent border border-border rounded px-1.5 py-1 shrink-0"}
+                onClick={() => setNotesApp(pkg)} title="Release notes">
+                {pkg.breakingChanges?.length ? '⚠ Breaking changes' : 'Notes'}
+              </button>}
             </div>
           ))}
 
+          {appUpdates.filter(pkg => pkg.changelogCheckUnavailable || pkg.changelogIncomplete).map(pkg => (
+            <p key={pkg.name} className="text-[10px] text-muted px-1">
+              {pkg.displayName || pkg.name}: changelog {pkg.changelogCheckUnavailable ? 'check unavailable' : 'check incomplete'}
+            </p>
+          ))}
           {notesApp && <ReleaseNotesDialog app={notesApp} onClose={() => setNotesApp(null)} />}
 
           {informationalApps.map(pkg => (
@@ -216,18 +229,26 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
         </div>
       )}
 
-      {hasUpdates && lxc.running && confirmFullUpgrade && (
+      {hasUpdates && lxc.running && confirmUpdate && (
         <div className="mb-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2.5">
-          <p className="text-xs text-warning/90 mb-2">
-            {selectedKeptBack.length} package{selectedKeptBack.length !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones. Continue?
-          </p>
+          {selectedKeptBack.length > 0 && <p className="text-xs text-warning/90 mb-2">
+            {selectedKeptBack.length} package{selectedKeptBack.length !== 1 ? 's' : ''} require <span className="font-mono">full-upgrade</span> — may install new packages or remove existing ones.
+          </p>}
+          {selectedBreaking.length > 0 && <div className="text-xs text-warning/90 mb-2">
+            <p>Possible breaking changes in the selected updates.</p>
+            <div className="flex flex-wrap gap-2 mt-1">
+              {selectedBreaking.map(pkg => <button key={pkg.name} className="underline"
+                onClick={() => setNotesApp(pkg)}>{pkg.displayName || pkg.name} · Review notes</button>)}
+            </div>
+          </div>}
+          <p className="text-xs text-warning/90 mb-2">Continue with these updates?</p>
           <div className="flex gap-2">
             <button className="text-[10px] px-2.5 py-1 rounded border border-warning/40 text-warning hover:bg-warning/10 transition-colors"
               onClick={handleUpdateClick}>
-              Yes, run full-upgrade
+              Confirm update
             </button>
             <button className="text-[10px] px-2.5 py-1 rounded border border-border text-muted hover:text-white transition-colors"
-              onClick={() => setConfirmFullUpgrade(false)}>
+              onClick={() => setConfirmUpdate(false)}>
               Cancel
             </button>
           </div>
@@ -236,12 +257,10 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
 
       {hasUpdates && lxc.running && (
         <button className="btn-primary w-full justify-center" onClick={handleUpdateClick}
-          disabled={updating || selectionCount === 0 || confirmFullUpgrade}>
+          disabled={updating || selectionCount === 0 || confirmUpdate}>
           {updating
             ? <><span className="pulse-dot w-2 h-2 rounded-full bg-white inline-block mr-1.5" />Updating...</>
-            : selectionCount === allPkgNames.length
-              ? '↑ Update all'
-              : `↑ Update ${selectionCount} package${selectionCount !== 1 ? 's' : ''}`
+            : updateButtonLabel(selectionCount, allPkgNames.length)
           }
         </button>
       )}

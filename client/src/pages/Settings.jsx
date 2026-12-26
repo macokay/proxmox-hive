@@ -946,7 +946,22 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
             label="Beta updates"
             description="Always take the newest build, whether that is a stable release or the dev branch. Dev builds carry changes that have not been released yet and may be less stable."
           />
+          <Toggle
+            value={appSettings.showWhatsNew !== false}
+            onChange={v => patchAppSettings({ showWhatsNew: v })}
+            label="Show what's new"
+            description="Show the release notes once in the browser after an update that adds or changes something. Bug-fix releases stay silent."
+          />
           <ForceUpdateButton beta={appSettings.betaUpdates || false} />
+        </Section>
+
+        <Section title="Release notes" description="Review application changelogs before updating.">
+          <Toggle
+            value={appSettings.checkBreakingChanges === true}
+            onChange={v => patchAppSettings({ checkBreakingChanges: v })}
+            label="Warn about breaking changes"
+            description="Check GitHub release notes for possible breaking changes. Shows a marker on the update card and in the release notes, and asks for a confirmation before updating. Warnings are advisory. Off by default because GitHub limits requests without a token."
+          />
         </Section>
 
         <Section title="Authentication" description="Ask for a username and password before the dashboard, the API and the live terminal can be used.">

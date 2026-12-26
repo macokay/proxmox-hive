@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Illustrative adapter. Adapt the local command and JSON mapping before use."""
+import json
+import os
+import subprocess
+import sys
+
+UPDATER = "/usr/local/bin/update-example-app"
+
+if sys.argv[1:] == ["--check"]:
+    try:
+        result = subprocess.run([UPDATER, "--check"], capture_output=True,
+                                text=True, timeout=20, check=True)
+        data = json.loads(result.stdout)
+        entry = {"id": "example-app", "name": "Example App",
+                 "currentVersion": data["currentVersion"],
+                 "newVersion": data["newVersion"], "status": data["status"]}
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        entry = {"id": "example-app", "name": "Example App", "status": "unknown",
+                 "reason": "Local updater check failed."}
+    print(json.dumps({"schema": 1, "updates": [entry]}))
+elif sys.argv[1:] == ["--apply"]:
+    os.execv(UPDATER, [UPDATER])
+else:
+    sys.exit("Usage: example-app --check | --apply")

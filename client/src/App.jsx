@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Settings from './pages/Settings.jsx'
 import Login from './pages/Login.jsx'
 import { useWebSocket } from './hooks/useWebSocket.js'
+import WhatsNewDialog from './components/WhatsNewDialog.jsx'
 
 function UpdateBanner({ info, onDismiss }) {
   const [applying, setApplying] = useState(false)
@@ -215,6 +216,7 @@ function Hive({ auth, onAuthChanged, onLogout }) {
       {showBanner && (
         <UpdateBanner info={updateInfo} onDismiss={() => setBannerDismissed(true)} />
       )}
+      <WhatsNewDialog />
       <Dashboard
         sites={sites}
         activeSiteId={activeSiteId || sites[0]?.id}

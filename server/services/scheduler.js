@@ -2,6 +2,7 @@ import cron from 'node-cron'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
 import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
+import { annotateBreakingChanges } from './breakingChanges.js'
 import { getAllSites, getSite, saveSite, getAppSettings } from './config.js'
 import { broadcast, getActiveJobs } from '../broadcast.js'
 import { getCurrentVersion, resolveUpdate, applySelfUpdate, getDockerHostname } from './selfUpdate.js'
@@ -497,7 +498,16 @@ export async function runCheck(siteId) {
     await siteExec(site, aptUpdateCmd(site))
     const { stdout: nodeOut, code: nodeCode } = await siteExec(site, 'apt list --upgradable 2>/dev/null')
     if (nodeCode !== 0) listFailures.push(`Could not list the node's updates (exit ${nodeCode})`)
-    const nodePackages = parseAptOutput(nodeOut)
+    let nodePackages = parseAptOutput(nodeOut)
+    try {
+      const { stdout: dryRun, code } = await siteExec(site, 'LC_ALL=C apt-get -s upgrade 2>/dev/null')
+      if (code === 0) {
+        const held = parseKeptBack(dryRun)
+        nodePackages = nodePackages.map(p => held.has(p.name) ? { ...p, keptBack: true } : p)
+      }
+    } catch {
+      // Classification is optional; the package list remains usable.
+    }
     results.node = { updates: nodePackages.length, packages: nodePackages }
 
     // ── LXC containers ──
@@ -547,7 +557,7 @@ export async function runCheck(siteId) {
         // Detect kept-back packages (require full-upgrade)
         let keptBackNames = new Set()
         if (pm === 'apt') try {
-          const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'apt-get -s upgrade 2>/dev/null || true'))
+          const { stdout: dryRun } = await siteExec(site, pctExecCmd(site, vmid, 'env LC_ALL=C apt-get -s upgrade 2>/dev/null'))
           keptBackNames = parseKeptBack(dryRun)
         } catch { }
 
@@ -629,6 +639,11 @@ export async function runCheck(siteId) {
     console.error(`[${site.name}] Check failed:`, e.message)
   }
 
+  if (getAppSettings().checkBreakingChanges === true) {
+    const apps = results.lxc.flatMap(l => l.appUpdates || [])
+    await annotateBreakingChanges(apps)
+  }
+
   // Read the site again: settings saved while the check ran must not be undone,
   // and a site deleted meanwhile must stay deleted.
   const current = getSite(siteId)
@@ -651,6 +666,12 @@ export async function runCheck(siteId) {
   if (totalUpdates > 0) {
     await notify(site, 'updates_found', {
       nodeUpdates: results.node.updates,
+      ...(() => {
+        const breakingChanges = results.lxc.flatMap(l => (l.appUpdates || [])
+          .filter(a => a.breakingChanges?.length)
+          .map(a => ({ name: a.displayName || a.name, vmid: l.vmid, releases: a.breakingChanges.map(r => r.tag) })))
+        return breakingChanges.length ? { breakingChanges } : {}
+      })(),
       lxcUpdates: results.lxc.map(l => ({ ...l, updates: (l.packages?.length || 0) + (l.appUpdates?.length || 0) })),
       vmUpdates: results.vms.map(v => ({ ...v, updates: v.packages?.length || 0 }))
     })

@@ -269,6 +269,17 @@ Built by [Mac O Kay](https://github.com/macokay).
 
 ---
 
+## Thanks
+
+Thanks to [@hectorzin](https://github.com/hectorzin) for contributing to Hive:
+
+- Community Scripts app detection and release notes (1.0.40.0)
+- One custom updater per app (1.0.42.0)
+- Update selection with full-upgrades off by default, and the warning for possible breaking changes (1.0.42.0)
+- The idea of checking appliance VMs such as TrueNAS and Home Assistant OS
+
+---
+
 ## License
 
 [MIT](LICENSE) &copy; 2026 Mac O Kay
