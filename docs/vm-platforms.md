@@ -6,8 +6,10 @@ never installs appliance updates or reboots these VMs.
 
 Standard Linux is the default and uses the existing apt workflow. During
 initial setup, the optional one-time scan selects and monitors supported
-appliances found in running VMs. In Settings, **Detect platform** runs the
-same scan for one VM. Save settings to keep the result. Normal checks and
+appliances found in running VMs. In Settings, **Detect all platforms** scans running VMs in one action. It
+selects detected appliances for monitoring and suggests an editable update URL
+using the guest Ethernet address when available. Existing URLs for the same
+platform are preserved. Save settings to keep the results. Normal checks and
 updates do not run platform detection. If detection fails, the existing
 selection remains unchanged.
 

@@ -8,7 +8,7 @@ import {
   isConfigured, getAllSites, getSite, saveSite, deleteSite,
   resetAll, safeSiteForClient, newSiteId, getAppSettings, saveAppSettings
 } from '../services/config.js'
-import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList, detectVmPlatform, detectInitialVmPlatforms } from '../services/scheduler.js'
+import { initScheduler, initSiteScheduler, runCheck, runTargetUpdate, runGroupUpdate, runRestore, snapshotSupport, isBusy, getPctList, parseLXCList, parseQMList, detectVmPlatform, detectInitialVmPlatforms, suggestVmUpdateUrl } from '../services/scheduler.js'
 import { testChannel } from '../services/notifications.js'
 import { platformDescriptors, validatePlatformSettings, configuredPlatform } from '../services/vmPlatforms/index.js'
 import { getHistory, getEntry } from '../services/history.js'
@@ -433,7 +433,8 @@ router.post('/sites/:id/vms/:vmid/detect-platform', async (req, res) => {
   try {
     const vmid = toVmid(req.params.vmid)
     const type = await detectVmPlatform(site, vmid)
-    res.json({ type })
+    const updateUrl = type ? await suggestVmUpdateUrl(site, vmid, type) : ''
+    res.json({ type, updateUrl })
   } catch (e) {
     res.status(502).json({ error: e.message || 'Platform detection failed.' })
   }

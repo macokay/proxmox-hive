@@ -21,6 +21,7 @@ export default {
   id: 'homeassistant',
   label: 'Home Assistant OS',
   updatePath: '/config/updates',
+  updatePort: 8123,
 
   async probe(exec) {
     const result = await exec('test -x /usr/bin/ha')

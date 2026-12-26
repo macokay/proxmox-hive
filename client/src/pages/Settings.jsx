@@ -509,7 +509,8 @@ function SiteSettings({ site, onSaved, onDeleted }) {
   const [vmLoading, setVmLoading] = useState(false)
   const [vmError, setVmError] = useState(null)
   const [platforms, setPlatforms] = useState([])
-  const [detection, setDetection] = useState({})
+  const [detectingPlatforms, setDetectingPlatforms] = useState(false)
+  const [detectionMessage, setDetectionMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -572,18 +573,38 @@ function SiteSettings({ site, onSaved, onDeleted }) {
     })
   }
 
-  async function detectPlatform(vmid) {
-    setDetection(prev => ({ ...prev, [vmid]: 'Detecting…' }))
-    try {
-      const r = await fetch(`/api/sites/${site.id}/vms/${vmid}/detect-platform`, { method: 'POST' })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error || 'Detection failed')
-      if (data.type) {
-        setConfig(prev => ({ ...prev, vmPlatforms: { ...prev.vmPlatforms,
-          [vmid]: { ...prev.vmPlatforms?.[vmid], type: data.type } } }))
+  async function detectAllPlatforms() {
+    setDetectingPlatforms(true)
+    setDetectionMessage('')
+    const running = vmList.filter(vm => vm.status === 'running')
+    const results = []
+    let failed = 0
+    // Limit concurrent guest-agent requests on the Proxmox node.
+    for (let i = 0; i < running.length; i += 3) {
+      await Promise.all(running.slice(i, i + 3).map(async vm => {
+        try {
+          const r = await fetch(`/api/sites/${site.id}/vms/${vm.vmid}/detect-platform`, { method: 'POST' })
+          const data = await r.json()
+          if (!r.ok) throw new Error(data.error || 'Detection failed')
+          if (data.type) results.push({ vmid: vm.vmid, ...data })
+        } catch { failed++ }
+      }))
+    }
+    setConfig(prev => {
+      const vmPlatforms = { ...(prev.vmPlatforms || {}) }
+      const monitored = new Set(prev.monitoredVMs || [])
+      for (const result of results) {
+        const previous = vmPlatforms[result.vmid]
+        vmPlatforms[result.vmid] = {
+          type: result.type,
+          updateUrl: (previous?.type === result.type && previous.updateUrl) || result.updateUrl || ''
+        }
+        monitored.add(result.vmid)
       }
-      setDetection(prev => ({ ...prev, [vmid]: data.type ? 'Platform detected. Save settings to apply.' : 'No supported appliance detected.' }))
-    } catch (e) { setDetection(prev => ({ ...prev, [vmid]: e.message })) }
+      return { ...prev, vmPlatforms, monitoredVMs: [...monitored] }
+    })
+    setDetectionMessage(`Detected ${results.length} of ${running.length} running VMs.${failed ? ` ${failed} could not be checked.` : ''} Review the fields and save settings.`)
+    setDetectingPlatforms(false)
   }
 
   async function fixSudo() {
@@ -707,7 +728,12 @@ function SiteSettings({ site, onSaved, onDeleted }) {
       </Section>
 
       {/* VMs */}
-      <Section title={t('Monitored VMs')} description={t('QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Select a platform for appliances that manage their own updates, or detect it once on demand. Untick a VM to leave it out of update checks.')}>
+      <Section title={t('Monitored VMs')} description={t('QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Detect platforms for all running VMs at once, or select them manually. Detected appliances are selected for monitoring. Review and save your settings. Untick a VM to leave it out of update checks.')}>
+        <div className="mb-3 space-y-2">
+          <button type="button" className="btn-primary text-sm" disabled={detectingPlatforms || vmLoading || !vmList.some(vm => vm.status === 'running')}
+            onClick={detectAllPlatforms}>{detectingPlatforms ? t('Detecting platforms…') : t('Detect all platforms')}</button>
+          {detectionMessage && <p className="text-xs text-muted" role="status">{t(detectionMessage)}</p>}
+        </div>
         <ContainerList
           items={vmList}
           selectedSet={vmMonitoredSet}
@@ -733,9 +759,6 @@ function SiteSettings({ site, onSaved, onDeleted }) {
                   <option value="linux">{t('Standard Linux')}</option>
                   {platforms.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                 </select>
-                <button type="button" className="btn-ghost text-xs" disabled={detection[vmid] === 'Detecting…'}
-                  onClick={() => detectPlatform(vmid)}>{t('Detect platform')}</button>
-                {detection[vmid] && <p className="text-xs text-muted" role="status">{detection[vmid]}</p>}
                 {platform && (
                   <div>
                     <label className="label" htmlFor={`vm-url-${vmid}`}>{t('Update page URL (optional)')}</label>

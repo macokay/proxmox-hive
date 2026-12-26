@@ -1,5 +1,6 @@
 import cron from 'node-cron'
-import { configuredPlatform, detectPlatform, checkPlatform } from './vmPlatforms/index.js'
+import { configuredPlatform, detectPlatform, checkPlatform, platformById } from './vmPlatforms/index.js'
+import { suggestUpdateUrl } from './vmPlatforms/suggestUrl.js'
 import { createSSHConnection, toVmid, validVmids, validPackageNames } from './ssh.js'
 import { detectAppUpdates, detectCustomUpdates } from './appUpdates.js'
 import { notify } from './notifications.js'
@@ -162,6 +163,19 @@ export async function detectVmPlatform(site, vmid) {
   return detectPlatform(cmd => qmGuestExecSimple(site, vmid, cmd, 30, 'sh'))
 }
 
+export async function suggestVmUpdateUrl(site, vmid, type) {
+  vmid = toVmid(vmid)
+  const platform = platformById(type)
+  if (!platform) return ''
+  try {
+    const prefix = !site.ssh.username || site.ssh.username === 'root' ? '' : 'sudo '
+    const { stdout, code } = await siteExec(site, `${prefix}qm guest cmd ${vmid} network-get-interfaces`, 15000)
+    if (code !== 0) return ''
+    const data = JSON.parse(stdout)
+    return suggestUpdateUrl(data?.return || data, platform)
+  } catch { return '' }
+}
+
 export async function detectInitialVmPlatforms(site) {
   const { output, ok } = await getQMList(site)
   if (!ok) throw new Error('Could not list VMs for platform detection.')
@@ -170,7 +184,7 @@ export async function detectInitialVmPlatforms(site) {
     if (vm.status !== 'running') continue
     try {
       const type = await detectVmPlatform(site, id)
-      if (type) found[id] = { type, updateUrl: '' }
+      if (type) found[id] = { type, updateUrl: await suggestVmUpdateUrl(site, id, type) }
     } catch { /* An unavailable guest remains a standard Linux VM. */ }
   }
   return found

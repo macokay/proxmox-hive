@@ -8,6 +8,8 @@ export function platformDescriptors() {
   return [...modules.values()].map(({ id, label, updatePath }) => ({ id, label, updatePath }))
 }
 
+export function platformById(id) { return modules.get(id) || null }
+
 export function configuredPlatform(site, vmid) {
   const id = site.vmPlatforms?.[String(vmid)]?.type
   return modules.get(id) || null

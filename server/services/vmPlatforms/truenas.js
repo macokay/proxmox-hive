@@ -3,6 +3,7 @@ export default {
   id: 'truenas',
   label: 'TrueNAS',
   updatePath: '/ui/system/update',
+  updatePort: 80,
 
   async probe(exec) {
     const result = await exec('command -v midclt >/dev/null 2>&1')
