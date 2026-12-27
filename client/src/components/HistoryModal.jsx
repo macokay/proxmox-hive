@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useWebSocket } from '../hooks/useWebSocket.js'
 import { t, tx, tn, msg, locale } from '../i18n/index.js'
+import { serverText } from '../utils/serverTexts.js'
 
 const RANGES = [7, 14, 30]
 
@@ -61,7 +62,7 @@ function RestorePanel({ entry, onCancel, onStarted }) {
 
   return (
     <div className="mx-4 mb-3 p-3 rounded-lg bg-warning/5 border border-warning/20">
-      <p className="text-xs text-warning/90">{tx('Roll {strong} back to how it was before this update, on {day} at {time}? Everything written since then is lost: files, databases, settings and later updates. It is stopped while this runs.', { strong: <strong>{entry.label}</strong>, day: dayLabel(entry.startedAt), time: timeLabel(entry.startedAt) })}</p>
+      <p className="text-xs text-warning/90">{tx('Roll {strong} back to how it was before this update, on {day} at {time}? Everything written since then is lost: files, databases, settings and later updates. It is stopped while this runs.', { strong: <strong>{serverText(entry.label)}</strong>, day: dayLabel(entry.startedAt), time: timeLabel(entry.startedAt) })}</p>
       {error && <p className="text-xs text-danger mt-2">{error}</p>}
       <div className="flex justify-end gap-2 mt-3">
         <button className="btn-ghost text-xs" onClick={onCancel} disabled={busy}>{t('Cancel')}</button>
@@ -86,7 +87,7 @@ function EntryRow({ entry, showSite, onRestoreStarted }) {
         className={`flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5 text-left ${count ? 'hover:bg-base-800' : 'cursor-default'} transition-colors`}>
         <span className="font-mono text-xs text-muted w-11 shrink-0">{timeLabel(entry.startedAt)}</span>
         <span className="flex-1 min-w-0 text-sm text-white truncate">
-          {entry.label}
+          {serverText(entry.label)}
           {showSite && entry.siteName && <span className="text-muted text-xs ml-2">{entry.siteName}</span>}
         </span>
         {entry.trigger === 'auto' && (
