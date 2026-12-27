@@ -2,7 +2,7 @@
 
 All notable changes to Proxmox Hive are documented here.
 
-## [Unreleased]
+## [1.1.1.0] - 2026-12-27
 
 ### Added
 - Spanish (Spain) as a language in Settings. It covers the interface, dates and times, and the notifications Hive sends. Thanks to @hectorzin (#106).
