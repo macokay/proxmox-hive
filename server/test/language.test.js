@@ -58,6 +58,16 @@ describe('notifications follow the language', () => {
     assert.equal(inbox.body('/gotify/message?token=abc').message, 'Der er intet at opdatere.')
   })
 
+  it('Spanish notifications and channel test', async () => {
+    await send('es', 'updates_found', found)
+    assert.equal(inbox.body('/gotify/message?token=abc').title, 'Lab: hay 3 actualizaciones disponibles')
+    assert.match(inbox.body('/gotify/message?token=abc').message, /Nodo de Proxmox: 1/)
+    assert.match(inbox.body('/discord').embeds[0].fields[0].value, /1 paquete/)
+    inbox.clear()
+    await testChannel(channel('gotify', '/gotify/message?token=es'), 'es')
+    assert.equal(inbox.body('/gotify/message?token=es').title, 'Proxmox Hive conectado')
+  })
+
   it('a webhook still gets the same data, not translated text', async () => {
     await send('da', 'updates_found', found)
     const hook = inbox.body('/hook')
@@ -81,6 +91,8 @@ describe('translation helpers', () => {
     assert.equal(tr('da', 'a text nobody translated'), 'a text nobody translated')
     assert.equal(trn('da', 1, '{n} package', '{n} packages'), '1 pakke')
     assert.equal(trn('da', 0, '{n} package', '{n} packages'), '0 pakker')
+    assert.equal(trn('es', 1, '{n} package', '{n} packages'), '1 paquete')
+    assert.equal(trn('es', 0, '{n} package', '{n} packages'), '0 paquetes')
   })
 
   it('keeps every placeholder of the English text in the translation', () => {
@@ -89,6 +101,16 @@ describe('translation helpers', () => {
         const names = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',')
         assert.equal(names(translated), names(english), english)
       }
+    }
+  })
+
+  it('keeps Spanish notification coverage equal to Danish', () => {
+    const reference = Object.keys(dictionary('da')).sort()
+    const spanish = Object.keys(dictionary('es')).sort()
+    assert.ok(reference.length > 0)
+    assert.deepEqual(spanish, reference)
+    for (const key of reference) {
+      assert.ok(dictionary('es')[key].trim(), `Empty Spanish translation: ${key}`)
     }
   })
 })
@@ -104,7 +126,9 @@ describe('language setting', () => {
     assert.equal((await patch({ language: 'da' })).status, 200)
     const settings = await (await fetch(`${hive.url}/api/app-settings`)).json()
     assert.equal(settings.language, 'da')
+    assert.equal((await patch({ language: 'es' })).status, 200)
+    assert.equal((await (await fetch(`${hive.url}/api/app-settings`)).json()).language, 'es')
     assert.equal((await patch({ showWhatsNew: false })).status, 200)
-    assert.equal((await (await fetch(`${hive.url}/api/app-settings`)).json()).language, 'da')
+    assert.equal((await (await fetch(`${hive.url}/api/app-settings`)).json()).language, 'es')
   })
 })

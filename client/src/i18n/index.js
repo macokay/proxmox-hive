@@ -1,13 +1,15 @@
 import { createElement, cloneElement, Fragment, isValidElement, useSyncExternalStore } from 'react'
 import da from './da.js'
+import es from './es.js'
 
 // The English text is the key. A language without an entry for a text shows
 // the English one, so a missing translation never leaves a gap.
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
   { code: 'da', name: 'Dansk' },
+  { code: 'es', name: 'Español (España)' },
 ]
-const DICTIONARIES = { da }
+const DICTIONARIES = { da, es }
 const STORAGE_KEY = 'hive.language'
 
 const isLanguage = code => LANGUAGES.some(l => l.code === code)
@@ -74,4 +76,4 @@ export const txn = (n, singular, plural, parts) => tx(n === 1 ? singular : plura
 export const tn = (n, singular, plural, vars) => t(n === 1 ? singular : plural, { n, ...vars })
 
 // Dates and times follow the browser until a language other than English is chosen.
-export const locale = () => language === 'da' ? 'da-DK' : undefined
+export const locale = () => language === 'da' ? 'da-DK' : language === 'es' ? 'es-ES' : undefined
