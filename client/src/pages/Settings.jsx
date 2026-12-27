@@ -1003,7 +1003,8 @@ export default function Settings({ sites, activeSiteId, onBack, onSitesChanged, 
       </header>
 
       <main className="flex-1 max-w-2xl mx-auto w-full px-5 py-8 space-y-5">
-        <div className="flex gap-2 flex-wrap items-center">
+        {/* Stays under the header, so the host being configured is always in view */}
+        <div className="sticky top-[57px] z-10 -mx-5 -my-2 px-5 py-2 bg-base-900/95 backdrop-blur-md flex gap-2 flex-wrap items-center">
           {sites.map(s => (
             <button key={s.id} onClick={() => setSelectedSiteId(s.id)}
               className={`text-xs px-3 py-1.5 rounded-full border transition-all ${s.id === selectedSiteId ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-base-800 border-border text-muted hover:text-white'}`}>

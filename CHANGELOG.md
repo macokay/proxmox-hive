@@ -2,6 +2,17 @@
 
 All notable changes to Proxmox Hive are documented here.
 
+## [1.1.2.0] - 2026-12-27
+
+### Added
+- The installed version is shown in the About dialog. Requested by @hectorzin (#104).
+
+### Changed
+- In Settings, the list of hosts stays at the top while you scroll, so you can see which host you are configuring. Requested by @hectorzin (#105).
+
+### Fixed
+- Spanish writes "paquete" and "paquetes" in the update dialog instead of "paq.". Thanks to @hectorzin (#109).
+
 ## [1.1.1.0] - 2026-12-27
 
 ### Added

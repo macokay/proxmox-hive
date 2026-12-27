@@ -906,6 +906,7 @@ function closeTerminal(key) {
               <img src="/hive.svg" className="w-16 h-16 mx-auto mb-4" alt="Proxmox Hive" />
               <h2 className="text-base font-semibold text-white mb-1">Proxmox Hive</h2>
               <p className="text-xs text-muted mb-3">{t('Update manager for Proxmox VE')}</p>
+              {appVersion && <p className="text-xs text-white/70 font-mono mb-3">{t('Version {current}', { current: appVersion })}</p>}
               <span className="inline-block text-[10px] px-2 py-0.5 rounded border border-accent/30 bg-accent/10 text-accent">Mac O Kay</span>
             </div>
             <div className="p-4 space-y-2">
