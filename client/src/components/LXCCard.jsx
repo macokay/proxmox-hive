@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ReleaseNotesDialog from './ReleaseNotesDialog.jsx'
 import { updateNames, sameSelection, updateButtonLabel } from '../utils/updateSelection.js'
 import { t, tn, txn, msg } from '../i18n/index.js'
+import { serverText } from '../utils/serverTexts.js'
 
 const APP_BADGES = {
   custom:      { label: msg('custom'), color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' },
@@ -191,7 +192,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
                 <span className="text-muted">{pkg.status === 'managed' ? 'APT' : t('Manual')}</span>
                 <span className="text-muted">{pkg.currentVersion}</span>
               </div>
-              <div className="text-[10px] text-muted mt-1">{pkg.reason}</div>
+              <div className="text-[10px] text-muted mt-1">{serverText(pkg.reason)}</div>
             </div>
           ))}
           {unknownApps.map((pkg, i) => (
@@ -201,7 +202,7 @@ export default function LXCCard({ lxc, onUpdate, updating, delay = 0, isCardSele
                 <AppBadge appType={pkg.appType} />
                 <span className="text-warning shrink-0">{t('unknown')}</span>
               </div>
-              <div className="text-[10px] text-muted mt-1">{pkg.reason || t('Could not verify the installed or target version.')}</div>
+              <div className="text-[10px] text-muted mt-1">{serverText(pkg.reason) || t('Could not verify the installed or target version.')}</div>
             </div>
           ))}
 

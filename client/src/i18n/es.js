@@ -439,4 +439,12 @@ export default {
   "Open update page ↗": "Abrir actualizaciones ↗",
   "Set the update page URL in Settings → Monitored VMs.": "Configura la URL de la página de actualización en Ajustes → Máquinas virtuales supervisadas.",
   "QEMU VMs with the guest agent installed. Linux VMs are updated through it; Windows VMs are listed but not checked. Detect platforms for all running VMs at once, or select them manually. Detected appliances are selected for monitoring. Review and save your settings. Untick a VM to leave it out of update checks.": "Máquinas virtuales QEMU con el agente de invitado instalado. Las VM con Linux se actualizan a través de él; las VM con Windows aparecen en la lista, pero no se comprueban. Detecta las plataformas de todas las VM activas a la vez o selecciónalas manualmente. Los sistemas detectados se seleccionan para supervisarlos. Revisa y guarda los ajustes. Desmarca una VM para excluirla de las comprobaciones de actualizaciones.",
+  "Generic Webhook": "Webhook genérico",
+  "This is a base OS container. Its updates are in the package list.": "Este es un contenedor de sistema operativo base. Sus actualizaciones están en la lista de paquetes.",
+  "The helper directs application updates through the user interface.": "Según el script, la aplicación se actualiza desde su propia interfaz.",
+  "This package is managed by APT. Available upgrades appear in the package list.": "APT gestiona este paquete. Las actualizaciones disponibles aparecen en la lista de paquetes.",
+  "This application is managed by APT. Available upgrades appear in the package list.": "APT gestiona esta aplicación. Las actualizaciones disponibles aparecen en la lista de paquetes.",
+  "Hive cannot check updates for this script. Run update in the container to update the application.": "Hive no puede buscar actualizaciones para este script. Ejecuta update en el contenedor para actualizar la aplicación.",
+  "This container was made with the old tteck script, which leaves no version Hive can read. Recreate it with the current Community Scripts to get update checks.": "Este contenedor se creó con el antiguo script de tteck, que no deja ninguna versión que Hive pueda leer. Vuelve a crearlo con los Community Scripts actuales para comprobar actualizaciones.",
+  "{count} pkgs": "{count} paq.",
 }

@@ -7,6 +7,7 @@ import Terminal from '../components/Terminal.jsx'
 import HistoryModal from '../components/HistoryModal.jsx'
 import { standardLxcSelection, updateNames, needsBreakingConfirmation, countUpdates, vmUpdateCount } from '../utils/updateSelection.js'
 import { t, tx, tn, txn } from '../i18n/index.js'
+import { serverText } from '../utils/serverTexts.js'
 
 function formatRelative(ts, now = Date.now()) {
   if (!ts) return null
@@ -213,8 +214,8 @@ function UpdateSelectionModal({ nodeData, lxcData, vmData, initialMode = 'standa
                 selected.has(item.key) ? 'bg-accent border-accent text-white' : 'border-base-500'
               }`}>{selected.has(item.key) && '✓'}</div>
               <img src={`/${item.icon}.svg`} className="w-5 h-5 rounded shrink-0" alt="" />
-              <span className="text-white text-sm flex-1">{item.name}</span>
-              <span className="text-muted text-xs">{t('{count} pkg', { count: item.count })}</span>
+              <span className="text-white text-sm flex-1">{serverText(item.name)}</span>
+              <span className="text-muted text-xs">{item.count === 1 ? t('{count} pkg', { count: item.count }) : t('{count} pkgs', { count: item.count })}</span>
             </button>
           ))}
         </div>
@@ -309,7 +310,7 @@ function TerminalPanel({ term, onClose }) {
           <div className="w-3 h-3 rounded-full bg-success/70" />
         </div>
         <div className="flex-1 text-center">
-          <span className="font-mono text-xs text-muted">{term.target || t('Terminal')}</span>
+          <span className="font-mono text-xs text-muted">{serverText(term.target) || t('Terminal')}</span>
         </div>
         <div className="flex items-center gap-2">
           {!term.done && <span className="pulse-dot w-2 h-2 rounded-full bg-accent block" />}

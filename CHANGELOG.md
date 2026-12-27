@@ -7,6 +7,9 @@ All notable changes to Proxmox Hive are documented here.
 ### Added
 - Spanish (Spain) as a language in Settings. It covers the interface, dates and times, and the notifications Hive sends. Thanks to @hectorzin (#106).
 
+### Fixed
+- Texts that stayed in English in other languages: container and VM status in Settings and setup, Proxmox Node in the update dialog, history and terminal, the Generic Webhook channel type, and the notes about applications Hive does not update itself. Danish now says "1 pakke" for a single package in the update dialog.
+
 ## [1.1.0.0] - 2026-12-26
 
 ### Added
