@@ -519,7 +519,7 @@ function LXCStep({ sshData, selected, onSelect, onNext, onBack }) {
                   <div className="text-xs text-muted">CT {lxc.vmid}</div>
                 </div>
                 <span className={`text-xs px-2 py-0.5 rounded-full border ${lxc.status === 'running' ? 'bg-success/10 text-success border-success/20' : 'bg-base-700 text-muted border-border'}`}>
-                  {lxc.status}
+                  {t(lxc.status)}
                 </span>
               </button>
             )

@@ -1,6 +1,6 @@
 // The English text is the key, as in the interface. A language without an entry
 // for a text gets the English one.
-export const LANGUAGES = ['en', 'da']
+export const LANGUAGES = ['en', 'da', 'es']
 export const isLanguage = code => LANGUAGES.includes(code)
 
 const da = {
@@ -45,7 +45,49 @@ const da = {
   '✅ Proxmox Hive — channel *{name}* is connected.': '✅ Proxmox Hive — kanalen *{name}* er forbundet.',
   '✅ Proxmox Hive — {name} is connected.': '✅ Proxmox Hive — {name} er forbundet.',
 }
-const DICTIONARIES = { da }
+const es = {
+  'Possible breaking changes: {names}': 'Posibles cambios incompatibles: {names}',
+  'Pending components: {components}': 'Componentes pendientes: {components}',
+  '{name} ({kind} {vmid}): {components}': '{name} ({kind} {vmid}): {components}',
+  'Proxmox node: {n}': 'Nodo de Proxmox: {n}',
+  'and {n} more': 'y {n} más',
+  '{site}: {n} update available': '{site}: hay {n} actualización disponible',
+  '{site}: {n} updates available': '{site}: hay {n} actualizaciones disponibles',
+  '{site}: check failed': '{site}: error al buscar actualizaciones',
+  '{site}: update complete': '{site}: actualización completada',
+  '{site}: update failed': '{site}: error al actualizar',
+  '{site}: all up to date': '{site}: todo está actualizado',
+  'Nothing to update.': 'No hay nada que actualizar.',
+  '{n} package': '{n} paquete',
+  '{n} packages': '{n} paquetes',
+  '🔄 {n} update available': '🔄 {n} actualización disponible',
+  '🔄 {n} updates available': '🔄 {n} actualizaciones disponibles',
+  '**{site}** has updates ready.': '**{site}** tiene actualizaciones disponibles.',
+  '✅ Update complete': '✅ Actualización completada',
+  '❌ Update failed': '❌ Error al actualizar',
+  '❌ Check failed': '❌ Error al buscar actualizaciones',
+  '✅ All up to date': '✅ Todo está actualizado',
+  '**{site}** — nothing to update.': '**{site}** — no hay nada que actualizar.',
+  '🔄 *{site}*: {n} update available': '🔄 *{site}*: {n} actualización disponible',
+  '🔄 *{site}*: {n} updates available': '🔄 *{site}*: {n} actualizaciones disponibles',
+  'updated successfully': 'actualizado correctamente',
+  'update failed': 'error al actualizar',
+  '❌ *{site}*: check failed': '❌ *{site}*: error al buscar actualizaciones',
+  '✅ *{site}*: All up to date': '✅ *{site}*: todo está actualizado',
+  '**{site}**: {n} update available': '**{site}**: {n} actualización disponible',
+  '**{site}**: {n} updates available': '**{site}**: {n} actualizaciones disponibles',
+  'updated successfully ✅': 'actualizado correctamente ✅',
+  'update failed ❌': 'error al actualizar ❌',
+  '**{site}**: check failed ❌': '**{site}**: error al buscar actualizaciones ❌',
+  '**{site}**: All up to date ✅': '**{site}**: todo está actualizado ✅',
+  'Proxmox Hive connected': 'Proxmox Hive conectado',
+  'Channel {name} is working.': 'El canal {name} funciona.',
+  '✅ Proxmox Hive connected': '✅ Proxmox Hive conectado',
+  'Channel **{name}** is working.': 'El canal **{name}** funciona.',
+  '✅ Proxmox Hive — channel *{name}* is connected.': '✅ Proxmox Hive — el canal *{name}* está conectado.',
+  '✅ Proxmox Hive — {name} is connected.': '✅ Proxmox Hive — {name} está conectado.',
+}
+const DICTIONARIES = { da, es }
 
 export const dictionary = code => DICTIONARIES[code] || {}
 

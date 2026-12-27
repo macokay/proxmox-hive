@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import da from '../src/i18n/da.js'
+import es from '../src/i18n/es.js'
 import { keysInDirectory, keysInSource } from './helpers/i18nKeys.js'
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src')
@@ -27,9 +28,23 @@ test('no Danish translation is left without a text to translate', () => {
 })
 
 test('a translation keeps the placeholders of its English text', () => {
-  for (const [english, danish] of Object.entries(da)) assert.equal(placeholders(danish), placeholders(english), english)
+  for (const dictionary of [da, es]) {
+    for (const [english, translated] of Object.entries(dictionary)) assert.equal(placeholders(translated), placeholders(english), english)
+  }
 })
 
 test('a translation is not empty', () => {
-  for (const [english, danish] of Object.entries(da)) assert.ok(danish.trim(), english)
+  for (const dictionary of [da, es]) {
+    for (const [english, translated] of Object.entries(dictionary)) assert.ok(translated.trim(), english)
+  }
+})
+
+test('every text in the interface has a Spanish translation', () => {
+  const missing = [...used].filter(text => !(text in es))
+  assert.deepEqual(missing, [], 'Add these to client/src/i18n/es.js')
+})
+
+test('no Spanish translation is left without a text to translate', () => {
+  const stale = Object.keys(es).filter(text => !used.has(text))
+  assert.deepEqual(stale, [], 'Remove these from client/src/i18n/es.js')
 })

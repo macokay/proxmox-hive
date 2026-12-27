@@ -11,7 +11,7 @@ export const CHANNEL_TYPES = [
   { value: 'teams',   label: 'Microsoft Teams', placeholder: 'https://org.webhook.office.com/...' },
   { value: 'gotify',  label: 'Gotify',          placeholder: 'https://gotify.example.com/message?token=...' },
   { value: 'ntfy',    label: 'ntfy',            placeholder: 'https://ntfy.sh/your-topic' },
-  { value: 'webhook', label: 'Generic Webhook', placeholder: 'https://your-server.com/webhook' },
+  { value: 'webhook', label: msg('Generic Webhook'), placeholder: 'https://your-server.com/webhook' },
 ]
 
 export const ALERT_TYPES = [
@@ -151,7 +151,7 @@ export function NotificationChannels({ channels, onChange }) {
                 value={ch.name} onChange={e => update(ch.id, { name: e.target.value })} placeholder={t('Channel name')} />
               <select value={ch.type} onChange={e => update(ch.id, { type: e.target.value })}
                 className="bg-base-700 border border-border rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-accent/60">
-                {CHANNEL_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                {CHANNEL_TYPES.map(type => <option key={type.value} value={type.value}>{t(type.label)}</option>)}
               </select>
               <button onClick={() => remove(ch.id)} className="text-muted hover:text-danger text-sm px-1 transition-colors">✕</button>
             </div>
@@ -302,7 +302,7 @@ function ContainerList({ items, selectedSet, onToggle, onRetry, loading, error, 
               <img src={iconSrc} className="w-5 h-5 rounded shrink-0" alt="" />
               <span className="font-medium text-sm flex-1">{item.name}</span>
               <span className="text-xs text-muted">{prefix} {item.vmid}</span>
-              <span className={`text-xs px-2 py-0.5 rounded-full border ${item.status === 'running' ? 'bg-success/10 text-success border-success/20' : 'bg-base-700 text-muted border-border'}`}>{item.status}</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full border ${item.status === 'running' ? 'bg-success/10 text-success border-success/20' : 'bg-base-700 text-muted border-border'}`}>{t(item.status)}</span>
             </button>
             {isSelected && renderSettings && <div className="px-3.5 pb-3.5">{renderSettings(item)}</div>}
             </div>

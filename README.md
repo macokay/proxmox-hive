@@ -36,7 +36,7 @@
 - **VM updates** — detects packages via QEMU guest agent
 - **App updates** — detects new versions of Plex, Jellyfin, Sonarr, Radarr, and more
 - **Custom LXC updaters** — opt-in adapters for locally maintained applications, with independent checks and updates. See the [custom updater guide](docs/custom-updaters.md).
-- **English and Danish** — choose the language in Settings. It covers the interface, dates and the notifications Hive sends. See [how languages work](docs/languages.md).
+- **English, Danish and Spanish** — choose the language in Settings. It covers the interface, dates and the notifications Hive sends. See [how languages work](docs/languages.md).
 - **Appliance VMs** — version notices for TrueNAS and Home Assistant OS VMs, with a link to their own update page. Hive never installs these updates. See [VM platforms](docs/vm-platforms.md).
 - **Scheduled checks** — automatic checks at 08:00 and 20:00 (configurable per site, with timezone support)
 - **Live terminal** — real-time log output during updates via WebSocket
@@ -279,6 +279,7 @@ Thanks to [@hectorzin](https://github.com/hectorzin) for contributing to Hive:
 - One custom updater per app (1.0.42.0)
 - Update selection with full-upgrades off by default, and the warning for possible breaking changes (1.0.42.0)
 - Version notices for appliance VMs such as TrueNAS and Home Assistant OS (1.1.0.0)
+- Spanish (Spain) translation (1.1.1.0)
 
 ---
 
