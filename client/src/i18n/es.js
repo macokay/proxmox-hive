@@ -161,7 +161,7 @@ export default {
   "Select all updates, including full-upgrades": "Seleccionar todas las actualizaciones, incluidas las completas",
   "Select standard updates only": "Seleccionar solo las actualizaciones estándar",
   "Clear the selection": "Borrar selección",
-  "{count} pkg": "{count} paq.",
+  "{count} pkg": "{count} paquete",
   "{selectedKeptBackCount} package requires {span} — may install new packages or remove existing ones.": "{selectedKeptBackCount} paquete requiere {span} — podría instalar paquetes nuevos o eliminar los existentes.",
   "{selectedKeptBackCount} packages require {span} — may install new packages or remove existing ones.": "{selectedKeptBackCount} paquetes requieren {span} — podrían instalar paquetes nuevos o eliminar los existentes.",
   "Possible breaking changes: {names}.": "Posibles cambios incompatibles: {names}.",
@@ -446,5 +446,5 @@ export default {
   "This application is managed by APT. Available upgrades appear in the package list.": "APT gestiona esta aplicación. Las actualizaciones disponibles aparecen en la lista de paquetes.",
   "Hive cannot check updates for this script. Run update in the container to update the application.": "Hive no puede buscar actualizaciones para este script. Ejecuta update en el contenedor para actualizar la aplicación.",
   "This container was made with the old tteck script, which leaves no version Hive can read. Recreate it with the current Community Scripts to get update checks.": "Este contenedor se creó con el antiguo script de tteck, que no deja ninguna versión que Hive pueda leer. Vuelve a crearlo con los Community Scripts actuales para comprobar actualizaciones.",
-  "{count} pkgs": "{count} paq.",
+  "{count} pkgs": "{count} paquetes",
 }
