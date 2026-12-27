@@ -2,7 +2,7 @@
 
 All notable changes to Proxmox Hive are documented here.
 
-## [Unreleased]
+## [1.1.2.0] - 2026-12-27
 
 ### Added
 - The installed version is shown in the About dialog. Requested by @hectorzin (#104).

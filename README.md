@@ -280,6 +280,7 @@ Thanks to [@hectorzin](https://github.com/hectorzin) for contributing to Hive:
 - Update selection with full-upgrades off by default, and the warning for possible breaking changes (1.0.42.0)
 - Version notices for appliance VMs such as TrueNAS and Home Assistant OS (1.1.0.0)
 - Spanish (Spain) translation (1.1.1.0)
+- The ideas of showing the version in About and keeping the host list in view in Settings (1.1.2.0)
 
 ---
 
